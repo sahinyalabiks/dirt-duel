@@ -1641,6 +1641,7 @@ function fit(){
   $('phone').style.transform=`scale(${s})`;
 }
 addEventListener('resize',fit); fit();
+if('serviceWorker' in navigator&&location.protocol==='https:') addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 newGame(true);                       // demo scene behind the menu
 refresh();
 requestAnimationFrame(tick);
