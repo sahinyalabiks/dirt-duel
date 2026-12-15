@@ -22,6 +22,12 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
 body.bare #phone{padding:0;width:784px;height:392px;border-radius:0;box-shadow:none;background:none}
 body.bare #phone .sb,body.bare #notch,body.bare #homebar{display:none}
 body.bare #screen{border-radius:0}
+#rot{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0f111c;color:#fff;font:800 18px "Trebuchet MS",system-ui,sans-serif;text-align:center;padding:24px}
+#rot b{font-size:56px;display:block;animation:rot 1.6s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
+body.portrait #rot{display:flex}
+#instbtn{position:fixed;right:10px;top:10px;z-index:50;display:none;border:0;border-radius:14px;padding:8px 13px;background:#46c26e;color:#fff;font:800 13px "Trebuchet MS",system-ui,sans-serif;box-shadow:0 3px 0 #2c8a4b}
+#dbg{position:fixed;left:6px;right:6px;bottom:6px;z-index:10000;background:rgba(0,0,0,.85);color:#9f9;font:11px/1.35 monospace;padding:8px;border-radius:8px;white-space:pre-wrap}
 #phone{position:relative;width:816px;height:424px;flex:none;background:linear-gradient(145deg,#30334a,#0d0e17);border-radius:54px;padding:16px;box-shadow:0 0 0 2px #4a5068,0 0 0 6px #121420,0 30px 80px rgba(0,0,0,.65),inset 0 0 14px #000}
 #phone .sb{position:absolute;background:#1a1c29;border-radius:3px}
 #sb1{top:-5px;left:150px;width:44px;height:5px}
@@ -100,6 +106,8 @@ body.bare #screen{border-radius:0}
 </style>
 </head>
 <body>
+<div id="rot"><b>📱</b>Rotate your phone<br>to landscape</div>
+<button id="instbtn">⬇ Install app</button>
 <div id="stage">
  <div id="phone">
   <div class="sb" id="sb1"></div><div class="sb" id="sb2"></div><div class="sb" id="sb3"></div>
@@ -1635,12 +1643,23 @@ function draw(now){
 function fit(){
   const bare=matchMedia('(pointer:coarse)').matches||innerWidth<900;
   document.body.classList.toggle('bare',bare);
+  document.body.classList.toggle('portrait',bare&&innerHeight>innerWidth);
   const st=$('stage'), cs=getComputedStyle(st);
   const aw=st.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight), ah=st.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
   const s=bare?Math.min(aw/784,ah/392):Math.min((innerWidth-14)/816,(innerHeight-14)/424,2);
   $('phone').style.transform=`scale(${s})`;
 }
 addEventListener('resize',fit); fit();
+let deferredInstall=null;
+addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredInstall=e; window.__bip=true; const b=$('instbtn'); if(!matchMedia('(display-mode: fullscreen)').matches&&!matchMedia('(display-mode: standalone)').matches) b.style.display='block'; });
+$('instbtn').addEventListener('click',async()=>{ if(!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall=null; $('instbtn').style.display='none'; });
+addEventListener('appinstalled',()=>{ $('instbtn').style.display='none'; });
+if(/[?&]debug/.test(location.search)) setTimeout(async()=>{
+  const d=document.createElement('div'); d.id='dbg'; document.body.appendChild(d);
+  const regs=await navigator.serviceWorker.getRegistrations().catch(()=>[]);
+  let man='?'; try{ const l=document.querySelector('link[rel=manifest]'); const m=await fetch(l.href).then(r=>r.json()); man='ok '+m.display+' icons:'+m.icons.length; }catch(e){ man='ERR '+e.message; }
+  d.textContent=['https: '+(location.protocol==='https:'),'sw api: '+('serviceWorker' in navigator),'sw regs: '+regs.length+' controller: '+!!navigator.serviceWorker.controller,'manifest: '+man,'beforeinstallprompt fired: '+!!window.__bip,'display-mode fullscreen/standalone: '+matchMedia('(display-mode: fullscreen)').matches+'/'+matchMedia('(display-mode: standalone)').matches,'UA: '+navigator.userAgent].join('\n');
+},4000);
 if('serviceWorker' in navigator&&location.protocol==='https:') addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 newGame(true);                       // demo scene behind the menu
 refresh();
