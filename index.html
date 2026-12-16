@@ -126,7 +126,7 @@ body.portrait #rot{display:flex}
    <div class="overlay show" id="menu">
     <h1>DIRT DUEL</h1>
     <p>Dig. Blast. Drown them in the sea.</p>
-    <div class="row" style="align-items:center;gap:10px"><div class="seg" id="land"><button data-l="big">Big Land</button><button data-l="medium" class="on">Medium Land</button><button data-l="small">Small Land</button></div><div class="seg" id="tf"><button title="Loose terrain falls into the sea">TilesFall: OFF</button></div></div>
+    <div class="row" style="align-items:center;gap:10px"><div class="seg" id="land"><button data-l="big">Big Land</button><button data-l="medium" class="on">Medium Land</button><button data-l="small">Small Land</button></div><div class="seg" id="tf"><button title="Loose terrain falls into the sea">TilesFall: OFF</button></div><div class="seg" id="ma"><button title="Walk with left/right step arrows (the Rocketeer keeps tap-to-fly)">☐ MovementArrows</button></div></div>
     <div id="squadpick"></div>
     <div class="row"><button class="big go" id="pcpu">▶ Play vs CPU</button><button class="big" id="p2p">👥 Pass &amp; Play</button></div>
    </div>
@@ -172,6 +172,8 @@ function standOK(st,x,y,sid){
 function cloneState(st){ return {grid:st.grid.slice(),units:st.units.map(u=>({...u})),water:st.water}; }
 
 /* terrain not connected to bedrock (bottom row) falls into the sea */
+let moveArrows=false;   // menu option: walkers move with left/right step arrows instead of tap-to-pick
+const arrowMode=u=>moveArrows&&!!u&&u.type!=='rocketeer';
 let tilesFall=false;   // menu option: when off, loose terrain simply stays where it is (Worms-style)
 function settleTerrain(st,force){
   if(!tilesFall&&!force) return [];
@@ -1140,6 +1142,7 @@ function digArrowPos(u,o){
   const dy=o.kind==='u'?-1:o.kind==='d'?1:0;
   return {x:u.x+0.5+o.d*2.3, y:u.y-0.4+dy*2.4, ang:Math.atan2(dy*0.8,o.d)};
 }
+function stepArrowPos(u,o){ return {x:u.x+0.5+o.d*2.2, y:u.y-0.4}; }
 function resolveStand(cx,cy,ok){
   for(const dy of [0,-1,1,-2]){ const k=(cy+dy)*W+cx; if(cy+dy>=0&&cy+dy<H&&ok(k)) return {x:cx,y:cy+dy,k}; }
   return null;
@@ -1153,7 +1156,11 @@ cv.addEventListener('pointerdown',e=>{
     if(own){ selectUnit(own); return; }
   }
   if(!u) return;
-  if(S.mode==='move'&&S.reach){
+  if(S.mode==='move'&&S.stepArrows){
+    let best=null,bd=2.1;   // big touch targets: nearest step arrow within ~2 cells of the tap
+    for(const o of S.stepArrows){ const a=stepArrowPos(u,o), d=Math.hypot(a.x-fx,a.y-fy); if(d<bd){ bd=d; best=o; } }
+    if(best&&best.ok) doMove(u,best.t.x,best.t.y);
+  }else if(S.mode==='move'&&S.reach){
     moveDrag=true; try{ cv.setPointerCapture(e.pointerId); }catch(_){}
     pickMove(fx,fy);
   }else if(S.mode==='tele'&&S.tele){
@@ -1251,6 +1258,9 @@ $('squadpick').addEventListener('click',e=>{
   renderSquadPick(); newGame(true); refresh();
 });
 renderSquadPick();
+$('ma').addEventListener('click',()=>{
+  moveArrows=!moveArrows; const b=$('ma').firstElementChild; b.textContent=(moveArrows?'☑':'☐')+' MovementArrows'; b.classList.toggle('on',moveArrows);
+});
 $('tf').addEventListener('click',()=>{
   tilesFall=!tilesFall; const b=$('tf').firstElementChild; b.textContent='TilesFall: '+(tilesFall?'ON':'OFF'); b.classList.toggle('on',tilesFall);
 });
@@ -1263,10 +1273,13 @@ function start(vs){ $('menu').classList.remove('show'); newGame(vs); startTurn()
 /* ============================ HUD ============================ */
 function refresh(){
   const u=S.sel;
-  S.reach=S.reachAll=S.tele=S.dig=S.melee=S.preview=null;
+  S.reach=S.reachAll=S.tele=S.dig=S.melee=S.preview=S.stepArrows=null;
   S.mvSel=null;   // any refresh (new unit, mode, turn, finished action) drops the move preview
   if(u&&u.alive&&!S.over&&!cpuTurn()){
-    if(S.mode==='move'){ S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,99); }
+    if(S.mode==='move'){
+      if(arrowMode(u)) S.stepArrows=[-1,1].map(d=>{ const t=stepTarget(S,u.x,u.y,d,u); return {d,t,ok:!!t&&!t.noStop&&S.ap>=t.cost-1e-9}; });
+      else { S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,99); }
+    }
     else if(S.mode==='tele'){ const set=new Set(); for(let y=1;y<H-1;y++)for(let x=0;x<W;x++) if(standOK(S,x,y,u.id)) set.add(y*W+x); S.tele=set; }
     else if(S.mode==='dig') S.dig=digOptions(S,u);
     else if(S.mode==='whack'||S.mode==='slash') S.melee=S.units.filter(v=>v.alive&&v.team!==u.team&&Math.abs(v.x-u.x)<=1&&Math.abs(v.y-u.y)<=1);
@@ -1301,7 +1314,7 @@ function updateHUD(){
     if(u.type==='ninja'){ acts.push({id:'tele',ic:'🌀',lb:'Teleport',cost:COST.tele,on:ap>=COST.tele},{id:'slash',ic:'🗡️',lb:'Slash',cost:COST.slash,on:ap>=COST.slash}); }
   }
   $('acts').innerHTML=acts.map(a=>`<button class="btn ${S.mode===a.id?'act':''} ${a.cls||''}" data-a="${a.id}" ${a.on?'':'disabled'}>${a.ic} ${a.lb}${a.cost!==''?`<i class="cost">${a.cost}</i>`:''}</button>`).join('');
-  const hintTxt={move:S.mvSel?(S.mvSel.ok?'Tap Confirm move to go':S.mvSel.cut?'No way to get there':'Not enough AP'):'Tap or drag to pick where to go',dig:S.dig&&S.dig.length?'Tap an arrow to dig that way':'Nothing diggable next to you',whack:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',slash:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',tele:'Tap any floor tile to teleport',fire:'Drag the aim handle, then press FIRE! to shoot'};
+  const hintTxt={move:arrowMode(S.sel)?'Tap an arrow to step that way':S.mvSel?(S.mvSel.ok?'Tap Confirm move to go':S.mvSel.cut?'No way to get there':'Not enough AP'):'Tap or drag to pick where to go',dig:S.dig&&S.dig.length?'Tap an arrow to dig that way':'Nothing diggable next to you',whack:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',slash:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',tele:'Tap any floor tile to teleport',fire:'Drag the aim handle, then press FIRE! to shoot'};
   const lockNote='';
   $('hint').textContent=S.over?'':cpuTurn()?'CPU is thinking…':(ap<=0?'Out of AP':lockNote+(hintTxt[S.mode]||'')+'');
   $('end').classList.toggle('pulse',!cpuTurn()&&ap<STEP);
@@ -1490,6 +1503,17 @@ function drawHighlights(now){
   if(S.busy) return;
   const col=TEAMS[u.team].main;
   const pulse=.5+.5*Math.sin(now*0.006);
+  if(S.mode==='move'&&S.stepArrows){
+    for(const o of S.stepArrows){
+      const a=stepArrowPos(u,o), X=a.x*CS, Y=a.y*CS, R=12+(o.ok?1.2*pulse:0);
+      ctx.save(); ctx.globalAlpha=o.ok?1:.32;
+      ctx.fillStyle='#ffe27a'; ctx.strokeStyle='#8a6a10'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(X,Y,R,0,6.3); ctx.fill(); ctx.stroke();
+      ctx.translate(X,Y); ctx.rotate(o.d>0?0:Math.PI);
+      ctx.fillStyle='#5a3d00'; ctx.beginPath(); ctx.moveTo(7,0); ctx.lineTo(-1,-6.5); ctx.lineTo(-1,-2.4); ctx.lineTo(-7,-2.4); ctx.lineTo(-7,2.4); ctx.lineTo(-1,2.4); ctx.lineTo(-1,6.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
   if(S.mode==='move'&&S.reach){
     // everything we can reach this turn: plain green, nothing else
     ctx.fillStyle='rgba(60,205,105,.62)';
@@ -1683,7 +1707,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:') addEventListener(
 newGame(true);                       // demo scene behind the menu
 refresh();
 requestAnimationFrame(tick);
-window.__dd={spawnConflicts,ordOf,labelFree,setLand:s=>{landSize=s;},perform,get S(){return S;},newGame,start,startTurn,endTurn,doMove,doDig,doFire,doTele,doMelee,reachMap,digOptions,shotPath,standOK,aiPick,refresh,settleTerrain,explode,cloneState,setTilesFall:v=>{tilesFall=v;}};
+window.__dd={spawnConflicts,ordOf,labelFree,setLand:s=>{landSize=s;},perform,get S(){return S;},newGame,start,startTurn,endTurn,doMove,doDig,doFire,doTele,doMelee,reachMap,digOptions,shotPath,standOK,aiPick,refresh,settleTerrain,explode,cloneState,setTilesFall:v=>{tilesFall=v;},setMoveArrows:v=>{moveArrows=v;}};
 })();
 </script>
 </body>
