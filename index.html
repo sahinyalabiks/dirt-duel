@@ -62,6 +62,9 @@ body.portrait #rot{display:flex}
 .tab .hpb{position:absolute;left:5px;right:5px;bottom:2px;height:3px;border-radius:2px;background:rgba(0,0,0,.35)}
 .tab .hpb b{display:block;height:100%;border-radius:2px;background:#fff}
 .tab small{position:absolute;right:-3px;bottom:-4px;font:800 9px/1 inherit;padding:2px 4px;border-radius:7px;color:#fff}
+.mv{display:none;flex:none;width:46px;height:40px;border:0;border-radius:13px;background:#ffe27a;color:#5a3d00;font:900 20px/1 "Trebuchet MS",system-ui,sans-serif;box-shadow:0 3px 0 #cfa22a;cursor:pointer;padding:0}
+.mv:active{transform:translateY(2px);box-shadow:0 1px 0 #cfa22a}
+.mv:disabled{opacity:.32;box-shadow:none;transform:none}
 #acts{display:flex;gap:7px;flex:1;justify-content:center}
 .btn{position:relative;height:38px;padding:0 11px;border:0;border-radius:12px;background:#f4f6ff;color:#1d2340;font:800 12px/1 "Trebuchet MS",system-ui,sans-serif;display:flex;align-items:center;gap:5px;cursor:pointer;box-shadow:0 3px 0 #a9b2d6;white-space:nowrap}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #a9b2d6}
@@ -120,7 +123,7 @@ body.portrait #rot{display:flex}
     <div id="mid"><div class="chip" id="apchip"><b>AP</b><span id="pips"></span><em id="apn" style="font-style:normal">10</em></div></div>
     <div id="hint"></div>
    </div>
-   <div id="bar"><div id="acts"></div><button id="end">End turn ▸</button></div>
+   <div id="bar"><button class="mv" id="mvL">◀</button><div id="acts"></div><button class="mv" id="mvR">▶</button><button id="end">End turn ▸</button></div>
    <div id="banner"><span></span></div>
    <div id="toast"><span></span></div>
    <div class="overlay show" id="menu">
@@ -1142,7 +1145,6 @@ function digArrowPos(u,o){
   const dy=o.kind==='u'?-1:o.kind==='d'?1:0;
   return {x:u.x+0.5+o.d*2.3, y:u.y-0.4+dy*2.4, ang:Math.atan2(dy*0.8,o.d)};
 }
-function stepArrowPos(u,o){ return {x:u.x+0.5+o.d*2.2, y:u.y-0.4}; }
 function resolveStand(cx,cy,ok){
   for(const dy of [0,-1,1,-2]){ const k=(cy+dy)*W+cx; if(cy+dy>=0&&cy+dy<H&&ok(k)) return {x:cx,y:cy+dy,k}; }
   return null;
@@ -1156,11 +1158,7 @@ cv.addEventListener('pointerdown',e=>{
     if(own){ selectUnit(own); return; }
   }
   if(!u) return;
-  if(S.mode==='move'&&S.stepArrows){
-    let best=null,bd=2.1;   // big touch targets: nearest step arrow within ~2 cells of the tap
-    for(const o of S.stepArrows){ const a=stepArrowPos(u,o), d=Math.hypot(a.x-fx,a.y-fy); if(d<bd){ bd=d; best=o; } }
-    if(best&&best.ok) doMove(u,best.t.x,best.t.y);
-  }else if(S.mode==='move'&&S.reach){
+  if(S.mode==='move'&&S.reach){
     moveDrag=true; try{ cv.setPointerCapture(e.pointerId); }catch(_){}
     pickMove(fx,fy);
   }else if(S.mode==='tele'&&S.tele){
@@ -1230,6 +1228,11 @@ $('acts').addEventListener('click',e=>{
   if(id==='fire'){ S.aim=defaultAim(u); u.face=S.aim.x>=u.x+0.5?1:-1; }
   refresh();
 });
+for(const [id,d] of [['mvL',-1],['mvR',1]]) $(id).addEventListener('click',()=>{
+  if(!S||S.busy||S.over||!humanTurn()||!S.stepArrows) return;
+  const o=S.stepArrows.find(a=>a.d===d), u=S.sel; if(!o||!o.ok||!u) return;
+  S.mode='move'; S.aim=null; doMove(u,o.t.x,o.t.y);
+});
 $('end').addEventListener('click',()=>{ if(!S||S.busy||S.over||!humanTurn()) return; endTurn(); });
 $('land').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
@@ -1276,9 +1279,9 @@ function refresh(){
   S.reach=S.reachAll=S.tele=S.dig=S.melee=S.preview=S.stepArrows=null;
   S.mvSel=null;   // any refresh (new unit, mode, turn, finished action) drops the move preview
   if(u&&u.alive&&!S.over&&!cpuTurn()){
+    if(arrowMode(u)) S.stepArrows=[-1,1].map(d=>{ const t=stepTarget(S,u.x,u.y,d,u); return {d,t,ok:!!t&&!t.noStop&&S.ap>=t.cost-1e-9}; });
     if(S.mode==='move'){
-      if(arrowMode(u)) S.stepArrows=[-1,1].map(d=>{ const t=stepTarget(S,u.x,u.y,d,u); return {d,t,ok:!!t&&!t.noStop&&S.ap>=t.cost-1e-9}; });
-      else { S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,99); }
+      if(!arrowMode(u)){ S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,99); }
     }
     else if(S.mode==='tele'){ const set=new Set(); for(let y=1;y<H-1;y++)for(let x=0;x<W;x++) if(standOK(S,x,y,u.id)) set.add(y*W+x); S.tele=set; }
     else if(S.mode==='dig') S.dig=digOptions(S,u);
@@ -1314,9 +1317,13 @@ function updateHUD(){
     if(u.type==='ninja'){ acts.push({id:'tele',ic:'🌀',lb:'Teleport',cost:COST.tele,on:ap>=COST.tele},{id:'slash',ic:'🗡️',lb:'Slash',cost:COST.slash,on:ap>=COST.slash}); }
   }
   $('acts').innerHTML=acts.map(a=>`<button class="btn ${S.mode===a.id?'act':''} ${a.cls||''}" data-a="${a.id}" ${a.on?'':'disabled'}>${a.ic} ${a.lb}${a.cost!==''?`<i class="cost">${a.cost}</i>`:''}</button>`).join('');
-  const hintTxt={move:arrowMode(S.sel)?'Tap an arrow to step that way':S.mvSel?(S.mvSel.ok?'Tap Confirm move to go':S.mvSel.cut?'No way to get there':'Not enough AP'):'Tap or drag to pick where to go',dig:S.dig&&S.dig.length?'Tap an arrow to dig that way':'Nothing diggable next to you',whack:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',slash:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',tele:'Tap any floor tile to teleport',fire:'Drag the aim handle, then press FIRE! to shoot'};
+  const hintTxt={move:arrowMode(S.sel)?'Use ◀ ▶ below to step':S.mvSel?(S.mvSel.ok?'Tap Confirm move to go':S.mvSel.cut?'No way to get there':'Not enough AP'):'Tap or drag to pick where to go',dig:S.dig&&S.dig.length?'Tap an arrow to dig that way':'Nothing diggable next to you',whack:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',slash:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',tele:'Tap any floor tile to teleport',fire:'Drag the aim handle, then press FIRE! to shoot'};
   const lockNote='';
   $('hint').textContent=S.over?'':cpuTurn()?'CPU is thinking…':(ap<=0?'Out of AP':lockNote+(hintTxt[S.mode]||'')+'');
+  for(const [id,d] of [['mvL',-1],['mvR',1]]){
+    const b=$(id), o=S.stepArrows&&S.stepArrows.find(a=>a.d===d);
+    b.style.display=(S.stepArrows&&!S.busy)?'block':'none'; b.disabled=!(o&&o.ok);
+  }
   $('end').classList.toggle('pulse',!cpuTurn()&&ap<STEP);
   $('bar').style.opacity=cpuTurn()?.55:1;
 }
@@ -1503,17 +1510,6 @@ function drawHighlights(now){
   if(S.busy) return;
   const col=TEAMS[u.team].main;
   const pulse=.5+.5*Math.sin(now*0.006);
-  if(S.mode==='move'&&S.stepArrows){
-    for(const o of S.stepArrows){
-      const a=stepArrowPos(u,o), X=a.x*CS, Y=a.y*CS, R=12+(o.ok?1.2*pulse:0);
-      ctx.save(); ctx.globalAlpha=o.ok?1:.32;
-      ctx.fillStyle='#ffe27a'; ctx.strokeStyle='#8a6a10'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(X,Y,R,0,6.3); ctx.fill(); ctx.stroke();
-      ctx.translate(X,Y); ctx.rotate(o.d>0?0:Math.PI);
-      ctx.fillStyle='#5a3d00'; ctx.beginPath(); ctx.moveTo(7,0); ctx.lineTo(-1,-6.5); ctx.lineTo(-1,-2.4); ctx.lineTo(-7,-2.4); ctx.lineTo(-7,2.4); ctx.lineTo(-1,2.4); ctx.lineTo(-1,6.5); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-  }
   if(S.mode==='move'&&S.reach){
     // everything we can reach this turn: plain green, nothing else
     ctx.fillStyle='rgba(60,205,105,.62)';
