@@ -62,7 +62,7 @@ body.portrait #rot{display:flex}
 .tab .hpb{position:absolute;left:5px;right:5px;bottom:2px;height:3px;border-radius:2px;background:rgba(0,0,0,.35)}
 .tab .hpb b{display:block;height:100%;border-radius:2px;background:#fff}
 .tab small{position:absolute;right:-3px;bottom:-4px;font:800 9px/1 inherit;padding:2px 4px;border-radius:7px;color:#fff}
-.mv{display:none;flex:none;width:46px;height:40px;border:0;border-radius:13px;background:#ffe27a;color:#5a3d00;font:900 20px/1 "Trebuchet MS",system-ui,sans-serif;box-shadow:0 3px 0 #cfa22a;cursor:pointer;padding:0}
+.mv{flex:none;width:46px;height:40px;border:0;border-radius:13px;background:#ffe27a;color:#5a3d00;font:900 20px/1 "Trebuchet MS",system-ui,sans-serif;box-shadow:0 3px 0 #cfa22a;cursor:pointer;padding:0}
 .mv:active{transform:translateY(2px);box-shadow:0 1px 0 #cfa22a}
 .mv:disabled{opacity:.32;box-shadow:none;transform:none}
 #acts{display:flex;gap:7px;flex:1;justify-content:center}
@@ -123,7 +123,7 @@ body.portrait #rot{display:flex}
     <div id="mid"><div class="chip" id="apchip"><b>AP</b><span id="pips"></span><em id="apn" style="font-style:normal">10</em></div></div>
     <div id="hint"></div>
    </div>
-   <div id="bar"><button class="mv" id="mvL">◀</button><div id="acts"></div><button class="mv" id="mvR">▶</button><button id="end">End turn ▸</button></div>
+   <div id="bar"><div id="acts"></div><button id="end">End turn ▸</button></div>
    <div id="banner"><span></span></div>
    <div id="toast"><span></span></div>
    <div class="overlay show" id="menu">
@@ -1222,16 +1222,15 @@ function selectUnit(u){ if(S.busy||!u||!u.alive) return; if(lockedOut(u)){ toast
 $('acts').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||S.busy||S.over||!humanTurn()) return;
   const id=b.dataset.a, u=S.sel; if(!u) return;
+  if(id==='stepL'||id==='stepR'){
+    const o=S.stepArrows&&S.stepArrows.find(a=>a.d===(id==='stepL'?-1:1)); if(!o||!o.ok) return;
+    S.mode='move'; S.aim=null; doMove(u,o.t.x,o.t.y); return;
+  }
   if(id==='fire'&&S.mode==='fire'&&S.aim){ doFire(u,S.aim,S.arc); return; }
   if(id==='move'&&S.mode==='move'&&S.mvSel&&S.mvSel.ok){ const m=S.mvSel; S.mvSel=null; doMove(u,m.x,m.y); return; }
   S.mode=id; S.aim=null; S.mvSel=null;
   if(id==='fire'){ S.aim=defaultAim(u); u.face=S.aim.x>=u.x+0.5?1:-1; }
   refresh();
-});
-for(const [id,d] of [['mvL',-1],['mvR',1]]) $(id).addEventListener('click',()=>{
-  if(!S||S.busy||S.over||!humanTurn()||!S.stepArrows) return;
-  const o=S.stepArrows.find(a=>a.d===d), u=S.sel; if(!o||!o.ok||!u) return;
-  S.mode='move'; S.aim=null; doMove(u,o.t.x,o.t.y);
 });
 $('end').addEventListener('click',()=>{ if(!S||S.busy||S.over||!humanTurn()) return; endTurn(); });
 $('land').addEventListener('click',e=>{
@@ -1308,7 +1307,7 @@ function updateHUD(){
   if(u&&u.alive){
     const mv=S.mode==='move'&&S.mvSel&&S.mvSel.ok?S.mvSel:null;
     if(mv) acts.push({id:'move',ic:'✅',lb:'Confirm move',cost:(Number.isInteger(mv.cost)?mv.cost:mv.cost.toFixed(1))+' AP',on:true,cls:'go'});
-    else acts.push({id:'move',ic:'👟',lb:'Move',cost:'½/step',on:ap>=STEP});
+    else if(!arrowMode(u)) acts.push({id:'move',ic:'👟',lb:'Move',cost:'½/step',on:ap>=STEP});
     if(u.type==='digger'){ acts.push({id:'dig',ic:'⛏️',lb:'Dig',cost:1,on:ap>=COST.dig},{id:'whack',ic:'🔨',lb:'Whack',cost:2,on:ap>=2}); }
     if(u.type==='bazooka'){ const ready=S.mode==='fire'; acts.push({id:'fire',ic:'🚀',lb:ready?'FIRE!':'Fire',cost:COST.fire,on:ap>=COST.fire,cls:ready?'fire':''}); }
     if(u.type==='shotgun'){ const ready=S.mode==='fire'; acts.push({id:'fire',ic:'🔫',lb:ready?'FIRE!':'Shoot',cost:COST.shot,on:ap>=COST.shot,cls:ready?'fire':''}); }
@@ -1316,14 +1315,12 @@ function updateHUD(){
     if(u.type==='laser'){ const ready=S.mode==='fire'; acts.push({id:'fire',ic:'⚡',lb:ready?'FIRE!':'Laser',cost:COST.laser,on:ap>=COST.laser,cls:ready?'fire':''}); }
     if(u.type==='ninja'){ acts.push({id:'tele',ic:'🌀',lb:'Teleport',cost:COST.tele,on:ap>=COST.tele},{id:'slash',ic:'🗡️',lb:'Slash',cost:COST.slash,on:ap>=COST.slash}); }
   }
-  $('acts').innerHTML=acts.map(a=>`<button class="btn ${S.mode===a.id?'act':''} ${a.cls||''}" data-a="${a.id}" ${a.on?'':'disabled'}>${a.ic} ${a.lb}${a.cost!==''?`<i class="cost">${a.cost}</i>`:''}</button>`).join('');
+  const stepBtn=d=>{ const o=S.stepArrows&&S.stepArrows.find(a=>a.d===d); return `<button class="mv" data-a="${d<0?'stepL':'stepR'}" ${o&&o.ok?'':'disabled'}>${d<0?'◀':'▶'}</button>`; };
+  const arrows=arrowMode(u)&&!S.busy;
+  $('acts').innerHTML=(arrows?stepBtn(-1):'')+acts.map(a=>`<button class="btn ${S.mode===a.id?'act':''} ${a.cls||''}" data-a="${a.id}" ${a.on?'':'disabled'}>${a.ic} ${a.lb}${a.cost!==''?`<i class="cost">${a.cost}</i>`:''}</button>`).join('')+(arrows?stepBtn(1):'');
   const hintTxt={move:arrowMode(S.sel)?'Use ◀ ▶ below to step':S.mvSel?(S.mvSel.ok?'Tap Confirm move to go':S.mvSel.cut?'No way to get there':'Not enough AP'):'Tap or drag to pick where to go',dig:S.dig&&S.dig.length?'Tap an arrow to dig that way':'Nothing diggable next to you',whack:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',slash:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',tele:'Tap any floor tile to teleport',fire:'Drag the aim handle, then press FIRE! to shoot'};
   const lockNote='';
   $('hint').textContent=S.over?'':cpuTurn()?'CPU is thinking…':(ap<=0?'Out of AP':lockNote+(hintTxt[S.mode]||'')+'');
-  for(const [id,d] of [['mvL',-1],['mvR',1]]){
-    const b=$(id), o=S.stepArrows&&S.stepArrows.find(a=>a.d===d);
-    b.style.display=(S.stepArrows&&!S.busy)?'block':'none'; b.disabled=!(o&&o.ok);
-  }
   $('end').classList.toggle('pulse',!cpuTurn()&&ap<STEP);
   $('bar').style.opacity=cpuTurn()?.55:1;
 }
