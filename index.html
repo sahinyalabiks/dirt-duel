@@ -43,11 +43,9 @@ body.portrait #rot{display:flex}
 .chip{background:rgba(18,22,44,.62);backdrop-filter:blur(4px);border-radius:15px;padding:5px 11px;font-weight:800;font-size:12px;display:flex;align-items:center;gap:7px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
 #mid{display:flex;flex-direction:column;align-items:center;gap:5px}
-#pips{display:flex;gap:3px}
-#pips i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.2);transition:.15s}
-#pips i.on{background:#ffd84d;box-shadow:0 0 6px #ffd84d}
-#pips i.half{background:linear-gradient(90deg,#ffd84d 50%,rgba(255,255,255,.2) 50%)}
-#apn{font-style:normal;min-width:34px;text-align:right}
+#apn{font-style:normal;min-width:38px;text-align:right}
+#apbar{display:block;width:44px;height:7px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden}
+#apbar i{display:block;height:100%;border-radius:4px;background:#ffd84d;box-shadow:0 0 6px #ffd84d;transition:width .15s}
 #hint{justify-self:end;background:rgba(18,22,44,.62);backdrop-filter:blur(4px);font-size:11px;line-height:1.3;padding:6px 11px;border-radius:15px;font-weight:700;color:#e6ebff;max-width:215px;text-align:right;box-shadow:0 2px 0 rgba(0,0,0,.2)}
 #hint:empty{display:none}
 .mini{display:inline-flex;width:20px;height:20px;border-radius:7px;align-items:center;justify-content:center;font-size:12px}
@@ -120,7 +118,7 @@ body.portrait #rot{display:flex}
    <canvas id="cv"></canvas>
    <div id="top">
     <div class="chip" id="who"></div>
-    <div id="mid"><div class="chip" id="apchip"><b>AP</b><span id="pips"></span><em id="apn" style="font-style:normal">10</em></div></div>
+    <div id="mid"><div class="chip" id="apchip"><b>AP</b><span id="apbar"><i></i></span><em id="apn" style="font-style:normal">20/20</em></div></div>
     <div id="hint"></div>
    </div>
    <div id="bar"><div id="acts"></div><button id="end">End turn ▸</button></div>
@@ -141,14 +139,14 @@ body.portrait #rot{display:flex}
 (function(){
 'use strict';
 /* ============================ CONSTANTS ============================ */
-const W=54,H=26,CS=14,AP_MAX=10,R_BLAST=4,WATER0=22,WATER_MIN=13,DPR=2;
+const W=54,H=26,CS=14,AP_MAX=20,R_BLAST=4,WATER0=22,WATER_MIN=13,DPR=2;
 const TEAMS=[{name:'Blue',main:'#4f8df0',dark:'#2c5db8'},{name:'Red',main:'#ef6a5a',dark:'#b73c30'}];
 const TYPES={digger:{name:'Digger',hp:12,ic:'⛏️'},bazooka:{name:'Bazooka',hp:10,ic:'🚀'},ninja:{name:'Ninja',hp:8,ic:'🥷'},laser:{name:'LaserGuy',hp:9,ic:'⚡'},rocketeer:{name:'Rocketeer',hp:9,ic:'🧑‍🚀'},shotgun:{name:'Shotgunner',hp:10,ic:'🔫'}};
 const POOL=['ninja','digger','shotgun','laser','rocketeer','bazooka'];          // also the play priority (bazooka always last)
 const SQUAD=[['ninja','digger','bazooka'],['ninja','digger','bazooka']];   // chosen in the start menu
-const STEP=0.5;   // AP per tile walked
+const STEP=1;   // AP per tile walked (all AP values are whole numbers)
 const FALL_DMG=0; // HP lost per cell fallen beyond 3 (0 = falls are harmless; the sea still kills)
-const COST={dig:1,whack:2,fire:6,tele:6,slash:4,shot:3,laser:6,gun:4};
+const COST={dig:2,whack:4,fire:12,tele:12,slash:8,shot:6,laser:12,gun:8};
 const GUN={bullets:5,spread:0.11,dmg:1,gap:250};   // rocketeer machine gun: 5 bullets, each flies at a random angle inside the cone (±spread rad), 0.25s apart
 const LASER={power:8};   // beam damage starts at 8 and drops by 1 for every dirt tile it burns through
 const SHOT={pellets:5,spread:0.17,range:90,dmg:1};   // shotgun: 5 pellets in a fan of ±spread rad, 1 damage each, strong up close, each pellet that hits dirt breaks that tile
@@ -234,7 +232,7 @@ function stepTarget(st,x,y,d,self){
   r.noStop=!!(unitAt(st,r.x,r.y,self.id)||unitAt(st,r.x,r.y-1,self.id));
   return r;
 }
-/* jetpack: fly through any open space (8 directions, ½ AP per tile, over soldiers too) but the flight has to end standing on terrain */
+/* jetpack: fly through any open space (8 directions, 1 AP per tile, over soldiers too) but the flight has to end standing on terrain */
 function flyNbrs(st,n,self){
   const g=st.grid, out=[];
   for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]){
@@ -546,7 +544,7 @@ function spawnConflicts(st,spots){
   const t={grid:st.grid,units,water:st.water!==undefined?st.water:WATER0};
   let bad=0;
   for(const a of units.filter(u=>u.team===0)){
-    const R=reachMap(t,a,6);                         // can walk toward an enemy and still have AP to strike
+    const R=reachMap(t,a,12);                         // can walk toward an enemy and still have AP to strike
     for(const b of units.filter(u=>u.team===1)){
       let walk=false; for(const [k,n] of R){ if(Math.abs(n.x-b.x)<=1&&Math.abs(n.y-b.y)<=1){ walk=true; break; } }
       let los=false; const dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx,dy);
@@ -844,7 +842,7 @@ async function doDig(u,opt){
   for(const [cx,cy] of opt.cells){ const i=idx(cx,cy); if(S.grid[i]===1){ S.grid[i]=0; cells.push(i); } }
   crumbs(cells); redrawTerrain(); S.shake=Math.max(S.shake,2.5);
   await settleAfterTerrain(120);
-  if(u.alive){   // the step into the fresh tunnel is included in the dig's 1 AP
+  if(u.alive){   // the step into the fresh tunnel is included in the dig's AP cost
     const t=stepTarget(S,u.x,u.y,opt.d,u);
     if(t&&!t.noStop){ u.moving=1; u.x=t.x; u.y=t.y; await wait(200); u.moving=0; }
   }
@@ -1010,7 +1008,7 @@ function aiPick(){
             const aim={x:f.x+0.5,y:f.y+0.1};
             const c=cloneState(st), cu=c.units[ui]; cu.x=n.x; cu.y=n.y; cu.face=f.x>=n.x?1:-1;
             fireGunPlan(c,cu,aim);
-            const sc=scoreDelta(st,c,me)-n.cost*0.25;
+            const sc=scoreDelta(st,c,me)-n.cost*0.125;
             if(sc>1.2){ shot=true; cons(sc,(n.cost>0?[{t:'move',u,x:n.x,y:n.y}]:[]).concat([{t:'fire',u,aim,arc:'low'}]),n.cost+COST.gun); }
           }
         }
@@ -1036,7 +1034,7 @@ function aiPick(){
             const aim={x:f.x+0.5,y:f.y+oy};
             const c=cloneState(st), cu=c.units[ui]; cu.x=n.x; cu.y=n.y; cu.face=f.x>=n.x?1:-1;
             if(!W_.sim(c,cu,aim)) continue;
-            const sc0=scoreDelta(st,c,me)-n.cost*0.3;
+            const sc0=scoreDelta(st,c,me)-n.cost*0.15;
             const gap1=gapFrom(c.grid,n.x,n.y), prog=gap0-gap1;
             const sc=sc0+(prog>0?prog*0.9+(gap1===0?2:0):0);
             if(sc0>W_.thr||(prog>0&&sc>0.8&&sc0>-4)){ shot=true; cons(sc,(n.cost>0?[{t:'move',u,x:n.x,y:n.y}]:[]).concat([{t:'fire',u,aim,arc:'low'}]),n.cost+W_.cost); }
@@ -1280,7 +1278,7 @@ function refresh(){
   if(u&&u.alive&&!S.over&&!cpuTurn()){
     if(arrowMode(u)) S.stepArrows=[-1,1].map(d=>{ const t=stepTarget(S,u.x,u.y,d,u); return {d,t,ok:!!t&&!t.noStop&&S.ap>=t.cost-1e-9}; });
     if(S.mode==='move'){
-      if(!arrowMode(u)){ S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,99); }
+      if(!arrowMode(u)){ S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,199); }
     }
     else if(S.mode==='tele'){ const set=new Set(); for(let y=1;y<H-1;y++)for(let x=0;x<W;x++) if(standOK(S,x,y,u.id)) set.add(y*W+x); S.tele=set; }
     else if(S.mode==='dig') S.dig=digOptions(S,u);
@@ -1300,15 +1298,14 @@ function refresh(){
 function updateHUD(){
   const t=TEAMS[S.turn];
   $('who').innerHTML=`<span class="dot" style="background:${t.main}"></span>${t.name}${cpuTurn()?' (CPU)':''} · Round ${S.round}`;
-  const pips=$('pips'); if(pips.children.length!==AP_MAX){ pips.innerHTML='<i></i>'.repeat(AP_MAX); }
-  [...pips.children].forEach((p,i)=>{ p.classList.toggle('on',i+1<=S.ap); p.classList.toggle('half',i+1>S.ap&&i+0.5<=S.ap); });
-  $('apn').textContent=(Number.isInteger(S.ap)?S.ap:S.ap.toFixed(1))+'/'+AP_MAX;
+  $('apbar').firstElementChild.style.width=(100*S.ap/AP_MAX)+'%';
+  $('apn').textContent=S.ap+'/'+AP_MAX;
   const u=S.sel, ap=S.ap, acts=[];
   if(u&&u.alive){
     const mv=S.mode==='move'&&S.mvSel&&S.mvSel.ok?S.mvSel:null;
     if(mv) acts.push({id:'move',ic:'✅',lb:'Confirm move',cost:(Number.isInteger(mv.cost)?mv.cost:mv.cost.toFixed(1))+' AP',on:true,cls:'go'});
-    else if(!arrowMode(u)) acts.push({id:'move',ic:'👟',lb:'Move',cost:'½/step',on:ap>=STEP});
-    if(u.type==='digger'){ acts.push({id:'dig',ic:'⛏️',lb:'Dig',cost:1,on:ap>=COST.dig},{id:'whack',ic:'🔨',lb:'Whack',cost:2,on:ap>=2}); }
+    else if(!arrowMode(u)) acts.push({id:'move',ic:'👟',lb:'Move',cost:'1/step',on:ap>=STEP});
+    if(u.type==='digger'){ acts.push({id:'dig',ic:'⛏️',lb:'Dig',cost:COST.dig,on:ap>=COST.dig},{id:'whack',ic:'🔨',lb:'Whack',cost:COST.whack,on:ap>=COST.whack}); }
     if(u.type==='bazooka'){ const ready=S.mode==='fire'; acts.push({id:'fire',ic:'🚀',lb:ready?'FIRE!':'Fire',cost:COST.fire,on:ap>=COST.fire,cls:ready?'fire':''}); }
     if(u.type==='shotgun'){ const ready=S.mode==='fire'; acts.push({id:'fire',ic:'🔫',lb:ready?'FIRE!':'Shoot',cost:COST.shot,on:ap>=COST.shot,cls:ready?'fire':''}); }
     if(u.type==='rocketeer'){ const ready=S.mode==='fire'; acts.push({id:'fire',ic:'🔫',lb:ready?'FIRE!':'Gun',cost:COST.gun,on:ap>=COST.gun,cls:ready?'fire':''}); }
