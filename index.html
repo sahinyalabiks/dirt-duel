@@ -37,7 +37,7 @@ body.portrait #rot{display:flex}
 #notch i{position:absolute;left:2px;top:12px;width:5px;height:5px;border-radius:50%;background:#1b2a47;box-shadow:0 0 3px #3b5a99}
 #homebar{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:4px;height:110px;border-radius:3px;background:rgba(255,255,255,.28)}
 #screen{position:relative;width:784px;height:392px;border-radius:34px;overflow:hidden;background:#8fd4ff}
-#cv{position:absolute;left:0;top:0;width:784px;height:392px;touch-action:none;display:block}
+#cv{position:absolute;left:0;top:0;width:784px;height:392px;max-width:none;touch-action:none;display:block}
 #top{position:absolute;left:0;right:0;top:9px;display:flex;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;padding:0 26px;pointer-events:none}
 #top>.chip{justify-self:start}
 .chip{background:rgba(18,22,44,.62);backdrop-filter:blur(4px);border-radius:15px;padding:5px 11px;font-weight:800;font-size:12px;display:flex;align-items:center;gap:7px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
@@ -138,7 +138,7 @@ body.portrait #rot{display:flex}
 (function(){
 'use strict';
 /* ============================ CONSTANTS ============================ */
-const W=56,H=28,CS=14,AP_MAX=10,R_BLAST=4,WATER0=22,WATER_MIN=13,DPR=2;
+const W=54,H=26,CS=14,AP_MAX=10,R_BLAST=4,WATER0=22,WATER_MIN=13,DPR=2;
 const TEAMS=[{name:'Blue',main:'#4f8df0',dark:'#2c5db8'},{name:'Red',main:'#ef6a5a',dark:'#b73c30'}];
 const TYPES={digger:{name:'Digger',hp:12,ic:'⛏️'},bazooka:{name:'Bazooka',hp:10,ic:'🚀'},ninja:{name:'Ninja',hp:8,ic:'🥷'},laser:{name:'LaserGuy',hp:9,ic:'⚡'},rocketeer:{name:'Rocketeer',hp:9,ic:'🧑‍🚀'},shotgun:{name:'Shotgunner',hp:10,ic:'🔫'}};
 const POOL=['ninja','digger','shotgun','laser','rocketeer','bazooka'];          // also the play priority (bazooka always last)
@@ -450,10 +450,10 @@ let landSize='medium', SURF=[];
 function genTerrain(){
   const LP=LAND[landSize];
   const g=new Uint8Array(W*H), surf=[];
-  const p1=rnd(0,6.28), p2=rnd(0,6.28), slope=Math.max(2.6,(26-LP.base)/5);
+  const p1=rnd(0,6.28), p2=rnd(0,6.28), slope=Math.max(2.6,(24-LP.base)/5);
   for(let x=0;x<W;x++){
-    let s=LP.base-LP.amp*Math.exp(-Math.pow((x-28)/9.5,2))+1.4*Math.sin(x*0.45+p1)+0.9*Math.sin(x*0.19+p2);
-    if(x<5) s+=(5-x)*slope; if(x>50) s+=(x-50)*slope;
+    let s=LP.base-LP.amp*Math.exp(-Math.pow((x-27)/9.5,2))+1.4*Math.sin(x*0.45+p1)+0.9*Math.sin(x*0.19+p2);
+    if(x<5) s+=(5-x)*slope; if(x>48) s+=(x-48)*slope;
     s=Math.round(s); if(s<LP.minRow) s=LP.minRow; surf.push(s);
     for(let y=Math.max(0,s);y<H;y++) g[idx(x,y)]=1;
     g[idx(x,H-1)]=2;
@@ -467,10 +467,10 @@ function genTerrain(){
     }
   };
   for(let i=0;i<LP.caves;i++){
-    const cx=14+rnd(0,15), s0=surf[Math.round(cx)], lo=s0+3, hi=WATER0-5;   // caves never reach the waterline
+    const cx=13+rnd(0,14), s0=surf[Math.round(cx)], lo=s0+3, hi=WATER0-5;   // caves never reach the waterline
     if(hi>lo) ell(cx,rnd(lo,hi),rnd(2,5),rnd(1.5,3.2),0,1);
   }
-  const spots=[[6,12],[12,18]];   // left half only; the right half is a mirror image
+  const spots=[[5,11],[11,17]];   // left half only; the right half is a mirror image
   spots.forEach(([a,b],i)=>{
     const cx=Math.round(rnd(a,b)), s0=surf[cx];
     if(s0<12&&landSize==='small') return;
@@ -479,7 +479,7 @@ function genTerrain(){
     ell(cx+0.5,cy,3.2,2,1,0);
     for(let y=Math.round(cy+1.5);y<s0;y++) g[idx(cx,y)]=1;
   });
-  // mirror the left half onto the right half (centre line between columns 27 and 28)
+  // mirror the left half onto the right half (centre line between columns 26 and 27)
   for(let x=0;x<W/2;x++) for(let y=0;y<H;y++) g[idx(W-1-x,y)]=g[idx(x,y)];
   settleTerrain({grid:g},true);
   return g;
@@ -553,7 +553,7 @@ function spawnConflicts(st,spots){
 }
 /* start positions with different accessibility: open surface / sealed cave / dug pit */
 function pickSpawns(st){
-  const XMIN=3, XMAX=24;
+  const XMIN=2, XMAX=23;
   const scan=()=>{
     const L=labelFree(st.grid), sky=L.lab[0], out=[];
     for(let x=XMIN;x<=XMAX;x++) for(let y=4;y<=WATER0-3;y++) if(standOK(st,x,y)){
@@ -634,7 +634,26 @@ function newGame(vsCpu){
     S.queue=[]; for(let i=0;i<3;i++){ if(a[i]) S.queue.push(a[i]); if(b[i]) S.queue.push(b[i]); }
     S.turnN=0; S.turn=S.queue[0].team; }
   P.length=0; debris.length=0;
-  redrawTerrain();
+  redrawTerrain(); applyCam();
+}
+/* camera: the canvas is zoomed (CSS) and shifted so the playable land fills the screen; the sea margins and empty sky are cropped away.
+   The zoom stops where the outer ends of the land are just still in view. */
+const SCR_W=784, SCR_H=392;
+function camFor(grid){
+  let x0=W,x1=-1,yt=H;
+  for(let y=0;y<WATER0;y++) for(let x=0;x<W;x++) if(grid[y*W+x]>0){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<yt)yt=y; }
+  if(x1<0){ x0=0; x1=W-1; yt=0; }
+  const mx=0.6, left=x0-mx, right=x1+1+mx, top=Math.max(0,yt-2.2), bot=WATER0+2.2;
+  const cover=Math.max(SCR_W/(W*CS),SCR_H/(H*CS));
+  let sc=Math.min(SCR_W/((right-left)*CS),SCR_H/((bot-top)*CS)); sc=Math.max(cover,Math.min(2.4,sc));
+  const cw=W*CS*sc, ch=H*CS*sc;
+  let ox=-((left+right)/2*CS*sc-SCR_W/2), oy=-(top*CS*sc);
+  ox=Math.min(0,Math.max(SCR_W-cw,ox)); oy=Math.min(0,Math.max(SCR_H-ch,oy));
+  return {sc,ox,oy,cw,ch,x0,x1,yt};
+}
+function applyCam(){
+  const c=camFor(S.grid); S.cam=c;
+  cv.style.width=c.cw+'px'; cv.style.height=c.ch+'px'; cv.style.left=c.ox+'px'; cv.style.top=c.oy+'px';
 }
 const cpuTurn=()=>S&&S.vsCpu&&S.turn===1;
 const humanTurn=()=>!cpuTurn();
