@@ -146,7 +146,7 @@ body.portrait #rot{display:flex}
       <div class="grp"><h4>Land</h4><div class="seg" id="land"><button data-l="big">Big</button><button data-l="medium" class="on">Medium</button><button data-l="small">Small</button></div></div>
       <div class="grp"><h4>Rules</h4>
        <div class="seg" id="tf"><button title="Loose terrain falls">☐ TilesFall</button></div>
-       <div class="seg" id="ma"><button class="on" title="Walk with left/right step arrows (the Rocketeer keeps tap-to-fly)">☑ MovementArrows</button></div>
+       <div class="seg" id="ma"><button class="on" title="Walk with left/right step arrows (the Rocketeer also gets a JumpJet fly button)">☑ MovementArrows</button></div>
        <div class="seg" id="wt"><button title="Sea on (off = granite floor, nobody can drown)">☐ Water</button></div>
       </div>
      </div>
@@ -197,7 +197,8 @@ function cloneState(st){ return {grid:st.grid.slice(),units:st.units.map(u=>({..
 /* terrain not connected to bedrock (bottom row) falls into the sea */
 let waterOn=false;   // menu option: off = no sea, granite floor, nobody drowns
 let moveArrows=true;   // menu option: walkers move with left/right step arrows instead of tap-to-pick
-const arrowMode=u=>moveArrows&&!!u&&u.type!=='rocketeer';
+const arrowMode=u=>moveArrows&&!!u;   // step arrows shown (the Rocketeer also gets them, plus its JumpJet fly mode)
+const jetPick=u=>!arrowMode(u)||!!(u.type==='rocketeer'&&S&&S.jet);   // tap-to-pick destination mode
 let tilesFall=false;   // menu option: when off, loose terrain simply stays where it is (Worms-style)
 function settleTerrain(st,force){
   if(!tilesFall&&!force) return [];
@@ -977,7 +978,7 @@ function playSeq(){
 }
 const ordOf=u=>playSeq().indexOf(u)+1;
 function startTurn(){
-  S.ap=AP_MAX; S.busy=false; S.lock=null; S.queue=S.queue.filter(u=>u.alive); S.cur=S.queue[0]||null; if(S.cur) S.turn=S.cur.team; S.sel=S.cur; S.mode='move'; S.aim=null;
+  S.jet=false; S.ap=AP_MAX; S.busy=false; S.lock=null; S.queue=S.queue.filter(u=>u.alive); S.cur=S.queue[0]||null; if(S.cur) S.turn=S.cur.team; S.sel=S.cur; S.mode='move'; S.aim=null;
   refresh();
   banner(`${TEAMS[S.turn].name} squad${cpuTurn()?' · CPU':''}`,TEAMS[S.turn].main);
   if(cpuTurn()) setTimeout(aiTurn,1000);
@@ -1263,14 +1264,14 @@ function arrowRoute(st,u,d){
   return one;
 }
 const lockedOut=u=>S.cur&&S.cur.alive&&S.cur!==u;   // a turn's AP belongs to the first soldier who acts
-function selectUnit(u){ if(S.busy||!u||!u.alive) return; if(lockedOut(u)){ toast(`Soldier ${ordOf(S.cur)} (${TYPES[S.cur.type].name}) plays this turn`); return; } S.sel=u; S.mode='move'; S.aim=null; refresh(); }
+function selectUnit(u){ if(S.busy||!u||!u.alive) return; if(lockedOut(u)){ toast(`Soldier ${ordOf(S.cur)} (${TYPES[S.cur.type].name}) plays this turn`); return; } S.sel=u; S.mode='move'; S.aim=null; S.jet=false; refresh(); }
 $('acts').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(b&&S.place){ if(b.dataset.a==='place'&&!cpuTurn()) confirmPlace(); return; }
   if(!b||S.busy||S.over||!humanTurn()) return;
   const id=b.dataset.a, u=S.sel; if(!u) return;
   if(id==='stepL'||id==='stepR'){
     const o=S.stepArrows&&S.stepArrows.find(a=>a.d===(id==='stepL'?-1:1)); if(!o||!o.ok) return;
-    const last=o.route[o.route.length-1]; S.mode='move'; S.aim=null; doMove(u,last.x,last.y,{route:o.route,cost:1}); return;
+    const last=o.route[o.route.length-1]; S.mode='move'; S.aim=null; S.jet=false; doMove(u,last.x,last.y,{route:o.route,cost:1}); return;
   }
   if(id==='fire'&&S.mode==='fire'&&S.aim){ doFire(u,S.aim,S.arc); return; }
   if(id==='move'&&S.mode==='move'&&S.mvSel&&S.mvSel.ok){ const m=S.mvSel; S.mvSel=null; doMove(u,m.x,m.y); return; }
@@ -1278,6 +1279,7 @@ $('acts').addEventListener('click',e=>{
     const tg=S.units.filter(v=>v.alive&&v.team!==u.team&&Math.abs(v.x-u.x)<=1&&Math.abs(v.y-u.y)<=1);
     if(tg.length===1){ S.mode='move'; S.aim=null; S.mvSel=null; doMelee(u,tg[0],id); return; }
   }
+  if(id==='jet'){ S.jet=!S.jet; S.mode='move'; S.aim=null; S.mvSel=null; refresh(); return; }
   S.mode=id; S.aim=null; S.mvSel=null;
   if(id==='fire'){ S.aim=defaultAim(u); u.face=S.aim.x>=u.x+0.5?1:-1; }
   refresh();
@@ -1403,7 +1405,7 @@ function refresh(){
   if(u&&u.alive&&!S.over&&!cpuTurn()){
     if(arrowMode(u)) S.stepArrows=[-1,1].map(d=>{ const r=arrowRoute(S,u,d); return {d,route:r,ok:!!r&&S.ap>=1}; });
     if(S.mode==='move'){
-      if(!arrowMode(u)){ S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,99); }
+      if(jetPick(u)){ S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,99); }
     }
     else if(S.mode==='tele'){ const set=new Set(); for(let y=1;y<H-1;y++)for(let x=0;x<W;x++) if(standOK(S,x,y,u.id)) set.add(y*W+x); S.tele=set; }
     else if(S.mode==='dig') S.dig=digOptions(S,u);
@@ -1438,6 +1440,7 @@ function updateHUD(){
   if(u&&u.alive){
     const mv=S.mode==='move'&&S.mvSel&&S.mvSel.ok?S.mvSel:null;
     if(mv) acts.push({id:'move',ic:'✅',lb:'Confirm move',cost:apCost(mv.cost)+' AP',on:true,cls:'go'});
+    else if(arrowMode(u)&&u.type==='rocketeer') acts.push({id:'jet',ic:'🚀',lb:'JumpJet',cost:'2/AP',on:ap>=STEP,cls:S.jet?'act':''});
     else if(!arrowMode(u)) acts.push({id:'move',ic:'👟',lb:'Move',cost:'2/AP',on:ap>=STEP});
     if(u.type==='digger'){ acts.push({id:'dig',ic:'⛏️',lb:'Dig',cost:COST.dig,on:ap>=COST.dig},{id:'whack',ic:'🔨',lb:'Whack',cost:COST.whack,on:ap>=COST.whack}); }
     if(u.type==='bazooka'){ const ready=S.mode==='fire'; acts.push({id:'fire',ic:'🚀',lb:ready?'FIRE!':'Fire',cost:COST.fire,on:ap>=COST.fire,cls:ready?'fire':''}); }
@@ -1449,7 +1452,7 @@ function updateHUD(){
   const stepBtn=d=>{ const o=S.stepArrows&&S.stepArrows.find(a=>a.d===d); return `<button class="mv" data-a="${d<0?'stepL':'stepR'}" ${o&&o.ok?'':'disabled'}>${d<0?'◀':'▶'}</button>`; };
   const arrows=arrowMode(u)&&!S.busy;
   $('acts').innerHTML=(arrows?stepBtn(-1):'')+acts.map(a=>`<button class="btn ${S.mode===a.id?'act':''} ${a.cls||''}" data-a="${a.id}" ${a.on?'':'disabled'}>${a.ic} ${a.lb}${a.cost!==''?`<i class="cost">${a.cost}</i>`:''}</button>`).join('')+(arrows?stepBtn(1):'');
-  const hintTxt={move:arrowMode(S.sel)?'Use ◀ ▶ below to step':S.mvSel?(S.mvSel.ok?'Tap Confirm move to go':S.mvSel.cut?'No way to get there':'Not enough AP'):'Tap or drag to pick where to go',dig:S.dig&&S.dig.length?'Tap an arrow to dig that way':'Nothing diggable next to you',whack:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',slash:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',tele:'Tap any floor tile to teleport',fire:'Drag the aim handle, then press FIRE! to shoot'};
+  const hintTxt={move:jetPick(S.sel)&&S.sel&&S.sel.type==='rocketeer'&&moveArrows&&!S.mvSel?'Tap or drag to fly, or use ◀ ▶ to walk':!jetPick(S.sel)?(S.sel&&S.sel.type==='rocketeer'?'Use ◀ ▶ to walk, or JumpJet to fly':'Use ◀ ▶ below to step'):S.mvSel?(S.mvSel.ok?'Tap Confirm move to go':S.mvSel.cut?'No way to get there':'Not enough AP'):'Tap or drag to pick where to go',dig:S.dig&&S.dig.length?'Tap an arrow to dig that way':'Nothing diggable next to you',whack:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',slash:S.melee&&S.melee.length?'Tap the adjacent enemy':'No enemy in reach',tele:'Tap any floor tile to teleport',fire:'Drag the aim handle, then press FIRE! to shoot'};
   const lockNote='';
   $('hint').textContent=S.over?'':cpuTurn()?'CPU is thinking…':(ap<=0?'Out of AP':lockNote+(hintTxt[S.mode]||'')+'');
   $('end').classList.toggle('pulse',!cpuTurn()&&ap<STEP);
