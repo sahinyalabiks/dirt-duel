@@ -36,7 +36,7 @@ body.portrait #rot{display:flex}
 #notch{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:9px;height:96px;background:#000;border-radius:6px}
 #notch i{position:absolute;left:2px;top:12px;width:5px;height:5px;border-radius:50%;background:#1b2a47;box-shadow:0 0 3px #3b5a99}
 #homebar{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:4px;height:110px;border-radius:3px;background:rgba(255,255,255,.28)}
-#screen{position:relative;width:784px;height:392px;border-radius:34px;overflow:hidden;background:#8fd4ff}
+#screen{position:relative;width:784px;height:392px;border-radius:34px;overflow:hidden;background:#141a30}
 #cv{position:absolute;left:0;top:0;width:784px;height:392px;max-width:none;touch-action:none;display:block}
 #top{position:absolute;left:0;right:0;top:9px;display:flex;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;padding:0 26px;pointer-events:none}
 #top>.chip{justify-self:start}
@@ -51,7 +51,10 @@ body.portrait #rot{display:flex}
 .mini{display:inline-flex;width:20px;height:20px;border-radius:7px;align-items:center;justify-content:center;font-size:12px}
 #squads{gap:4px}
 #squads .vs{opacity:.6;font-size:10px;margin:0 2px}
-#bar{position:absolute;left:20px;right:20px;bottom:9px;height:52px;display:flex;align-items:center;gap:9px;padding:6px 9px;background:rgba(16,20,42,.72);backdrop-filter:blur(5px);border-radius:20px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+#bar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:7px 20px 9px;background:rgba(18,22,44,.94);border-radius:22px 22px 0 0;box-shadow:0 -3px 0 rgba(0,0,0,.18)}
+#aprow{display:flex;justify-content:center}
+#aprow .chip{padding:3px 12px;background:rgba(255,255,255,.1);box-shadow:none}
+#brow{display:flex;align-items:center;gap:9px;height:44px}
 #tabs{display:flex;gap:5px}
 .tab{position:relative;width:40px;height:40px;border-radius:12px;border:2px solid transparent;background:rgba(255,255,255,.13);font-size:19px;cursor:pointer;padding:0;color:#fff}
 .tab.sel{border-color:#ffe27a;background:rgba(255,226,122,.25)}
@@ -86,11 +89,17 @@ body.portrait #rot{display:flex}
 .overlay.show{display:flex}
 #menu{background:linear-gradient(160deg,rgba(38,70,150,.86),rgba(22,18,56,.93));backdrop-filter:blur(3px)}
 #menu h1{margin:0;font-size:56px;letter-spacing:2px;font-weight:900;color:#ffe27a;text-shadow:0 4px 0 #b4691f,0 8px 0 rgba(0,0,0,.25);transform:rotate(-2deg)}
-#menu p{margin:0;font-size:14px;font-weight:700;color:#d7e2ff}
+#menu p{margin:0 0 4px;font-size:14px;font-weight:700;color:#d7e2ff}
 .seg{display:flex;gap:6px;background:rgba(255,255,255,.1);padding:5px;border-radius:18px}
 .seg button{border:0;border-radius:13px;padding:8px 16px;font:900 13px/1 "Trebuchet MS",system-ui,sans-serif;color:#dfe7ff;background:transparent;cursor:pointer}
-.seg.opt{padding:4px;border-radius:16px}
-.seg.opt button{padding:8px 10px;font-size:11px}
+#menu .mrow{display:flex;align-items:center;gap:22px}
+#menu .mleft{display:flex;flex-direction:column;align-items:center;gap:8px}
+.opts{display:flex;flex-direction:column;gap:8px;width:158px}
+.grp{background:rgba(255,255,255,.09);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:5px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.grp h4{margin:0 0 1px 3px;text-align:left;font:900 10px/1 "Trebuchet MS",system-ui,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#aab8e6}
+.grp .seg{flex-direction:column;gap:4px;padding:0;background:none;border-radius:0}
+.grp .seg button{width:100%;text-align:left;padding:7px 10px;font-size:12px;background:rgba(255,255,255,.1)}
+.grp .seg button.on{background:#ffe27a;color:#3a2a05}
 .seg button.on{background:#ffe27a;color:#3a2a05;box-shadow:0 3px 0 #cfa22a}
 .big{border:0;border-radius:16px;padding:12px 26px;font:900 16px/1 "Trebuchet MS",system-ui,sans-serif;cursor:pointer;color:#1b2147;background:#fff;box-shadow:0 5px 0 #9aa5d6}
 .big.go{background:#45d47c;color:#06301b;box-shadow:0 5px 0 #249a52}
@@ -120,18 +129,26 @@ body.portrait #rot{display:flex}
    <canvas id="cv"></canvas>
    <div id="top">
     <div class="chip" id="who"></div>
-    <div id="mid"><div class="chip" id="apchip"><b>AP</b><span id="apbar"><i></i></span><em id="apn" style="font-style:normal">20/20</em></div></div>
+    <div id="mid"></div>
     <div id="hint"></div>
    </div>
-   <div id="bar"><div id="acts"></div><button id="end">End turn ▸</button></div>
+   <div id="bar"><div id="aprow"><div class="chip" id="apchip"><b>AP</b><span id="apbar"><i></i></span><em id="apn" style="font-style:normal">10/10</em></div></div><div id="brow"><div id="acts"></div><button id="end">End turn ▸</button></div></div>
    <div id="banner"><span></span></div>
    <div id="toast"><span></span></div>
    <div class="overlay show" id="menu">
     <h1>DIRT DUEL</h1>
     <p>Dig. Blast. Drown them in the sea.</p>
-    <div class="row" style="align-items:center;gap:10px"><div class="seg" id="land"><button data-l="big">Big Land</button><button data-l="medium" class="on">Medium Land</button><button data-l="small">Small Land</button></div><div class="seg opt" id="tf"><button title="Loose terrain falls into the sea">TilesFall: OFF</button></div><div class="seg opt" id="ma"><button class="on" title="Walk with left/right step arrows (the Rocketeer keeps tap-to-fly)">☑ MovementArrows</button></div><div class="seg opt" id="wt"><button title="Turn the sea on (off = indestructible granite floor, nobody can drown)">Water: OFF</button></div></div>
-    <div id="squadpick"></div>
-    <div class="row"><button class="big go" id="pcpu">▶ Play vs CPU</button><button class="big" id="p2p">👥 Pass &amp; Play</button></div>
+    <div class="mrow">
+     <div class="mleft"><div id="squadpick"></div><div class="row"><button class="big go" id="pcpu">▶ Play vs CPU</button><button class="big" id="p2p">👥 Pass &amp; Play</button></div></div>
+     <div class="opts">
+      <div class="grp"><h4>Land</h4><div class="seg" id="land"><button data-l="big">Big</button><button data-l="medium" class="on">Medium</button><button data-l="small">Small</button></div></div>
+      <div class="grp"><h4>Rules</h4>
+       <div class="seg" id="tf"><button title="Loose terrain falls">☐ TilesFall</button></div>
+       <div class="seg" id="ma"><button class="on" title="Walk with left/right step arrows (the Rocketeer keeps tap-to-fly)">☑ MovementArrows</button></div>
+       <div class="seg" id="wt"><button title="Sea on (off = granite floor, nobody can drown)">☐ Water</button></div>
+      </div>
+     </div>
+    </div>
    </div>
    <div class="overlay" id="over"><h2 id="overT"></h2><p id="overS" style="margin:0;font-weight:700"></p><div class="row"><button class="big go" id="again">↻ Rematch</button><button class="big" id="tomenu">Menu</button></div></div>
   </div>
@@ -141,7 +158,7 @@ body.portrait #rot{display:flex}
 (function(){
 'use strict';
 /* ============================ CONSTANTS ============================ */
-const W=54,H=26,CS=14,AP_MAX=10,R_BLAST=4,WATER0=22,WATER_MIN=13,DPR=2;
+const W=54,H=24,CS=14,AP_MAX=10,R_BLAST=4,WATER0=20,WATER_MIN=11,DPR=2;
 const TEAMS=[{name:'Blue',main:'#4f8df0',dark:'#2c5db8'},{name:'Red',main:'#ef6a5a',dark:'#b73c30'}];
 const TYPES={digger:{name:'Digger',hp:12,ic:'⛏️'},bazooka:{name:'Bazooka',hp:10,ic:'🚀'},ninja:{name:'Ninja',hp:8,ic:'🥷'},laser:{name:'LaserGuy',hp:9,ic:'⚡'},rocketeer:{name:'Rocketeer',hp:9,ic:'🧑‍🚀'},shotgun:{name:'Shotgunner',hp:10,ic:'🔫'}};
 const POOL=['ninja','digger','shotgun','laser','rocketeer','bazooka'];          // also the play priority (bazooka always last)
@@ -449,15 +466,15 @@ function fireShot(st,u,aim,arc){
 /* land amount presets: base = lowland surface row, amp = height of the central mountain,
    caves = number of cave pockets, minRow = highest the ground may rise, waterMin = how far the tide can climb */
 const LAND={
-  small:{base:16,amp:9,caves:6,minRow:0,waterMin:13,islandLo:5.5},
-  medium:{base:12,amp:6,caves:6,minRow:6,waterMin:11,islandLo:3.5},
-  big:{base:8,amp:3,caves:5,minRow:5,waterMin:9,islandLo:3.5}
+  small:{base:14,amp:9,caves:6,minRow:0,waterMin:11,islandLo:3.5},
+  medium:{base:10,amp:6,caves:6,minRow:4,waterMin:9,islandLo:2.5},
+  big:{base:6,amp:3,caves:5,minRow:3,waterMin:7,islandLo:2.5}
 };
 let landSize='medium', SURF=[];
 function genTerrain(){
   const LP=LAND[landSize];
   const g=new Uint8Array(W*H), surf=[];
-  const p1=rnd(0,6.28), p2=rnd(0,6.28), slope=Math.max(2.6,(24-LP.base)/5);
+  const p1=rnd(0,6.28), p2=rnd(0,6.28), slope=Math.max(2.6,(22-LP.base)/5);
   for(let x=0;x<W;x++){
     let s=LP.base-LP.amp*Math.exp(-Math.pow((x-27)/9.5,2))+1.4*Math.sin(x*0.45+p1)+0.9*Math.sin(x*0.19+p2);
     if(x<5) s+=(5-x)*slope; if(x>48) s+=(x-48)*slope;
@@ -480,9 +497,9 @@ function genTerrain(){
   const spots=[[5,11],[11,17]];   // left half only; the right half is a mirror image
   spots.forEach(([a,b],i)=>{
     const cx=Math.round(rnd(a,b)), s0=surf[cx];
-    if(s0<12&&landSize==='small') return;
+    if(s0<10&&landSize==='small') return;
     if(landSize!=='small'&&s0-7<LP.islandLo) return;
-    const cy=rnd(LP.islandLo,Math.max(LP.islandLo,Math.min(9.5,s0-7)));
+    const cy=rnd(LP.islandLo,Math.max(LP.islandLo,Math.min(7.5,s0-7)));
     ell(cx+0.5,cy,3.2,2,1,0);
     for(let y=Math.round(cy+1.5);y<s0;y++) g[idx(cx,y)]=1;
   });
@@ -511,7 +528,7 @@ function carvePocket(st,h){
   const g=st.grid; h=h||3;
   for(let t=0;t<160;t++){
     const w=2+Math.floor(Math.random()*3), x0=8+Math.floor(Math.random()*(24-w-8+1));
-    const yMin=Math.max(5,(SURF[x0]||12)+2), yMax=WATER0-3-h+1;
+    const yMin=Math.max(3,(SURF[x0]||10)+2), yMax=WATER0-3-h+1;
     if(yMax<yMin) continue;
     const y0=yMin+Math.floor(Math.random()*(yMax-yMin+1));
     let ok=true;
@@ -564,7 +581,7 @@ function pickSpawns(st){
   const XMIN=2, XMAX=23;
   const scan=()=>{
     const L=labelFree(st.grid), sky=L.lab[0], out=[];
-    for(let x=XMIN;x<=XMAX;x++) for(let y=4;y<=WATER0-3;y++) if(standOK(st,x,y)){
+    for(let x=XMIN;x<=XMAX;x++) for(let y=2;y<=WATER0-3;y++) if(standOK(st,x,y)){
       const c=L.lab[idx(x,y)], isSky=c===sky, sz=L.sizes[c];
       let kind=null;
       if(isSky&&y===SURF[x]-1&&y<=WATER0-4) kind='surface';
@@ -604,7 +621,7 @@ function newUnits(st){
       const x=Math.round(rnd(xmin,xmax));
       if(spots.some(c=>Math.abs(c.x-x)<gap)) continue;
       const y=SURF[x]-1;   // always spawn on the open ground surface, never inside a cave or on an island
-      if(y<3||y>WATER0-4||!standOK(st,x,y)) continue;
+      if(y<1||y>WATER0-4||!standOK(st,x,y)) continue;
       spots.push({x,y});
     }
     return spots;
@@ -646,17 +663,17 @@ function newGame(vsCpu){
 }
 /* camera: the canvas is zoomed (CSS) and shifted so the playable land fills the screen; the sea margins and empty sky are cropped away.
    The zoom stops where the outer ends of the land are just still in view. */
-const SCR_W=784, SCR_H=392;
+const SCR_W=784, SCR_H=392, DOCK_TOP=306;   // the bottom dock (AP + actions) starts here
 function camFor(grid){
   let x0=W,x1=-1,yt=H;
   for(let y=0;y<WATER0;y++) for(let x=0;x<W;x++) if(grid[y*W+x]>0){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<yt)yt=y; }
   if(x1<0){ x0=0; x1=W-1; yt=0; }
-  const mx=0.6, left=x0-mx, right=x1+1+mx, top=Math.max(0,yt-2.2), bot=WATER0+2.2;
-  const cover=Math.max(SCR_W/(W*CS),SCR_H/(H*CS));
-  let sc=Math.min(SCR_W/((right-left)*CS),SCR_H/((bot-top)*CS)); sc=Math.max(cover,Math.min(2.4,sc));
+  const mx=0.6, left=x0-mx, right=x1+1+mx;
+  const cover=SCR_W/(W*CS), maxByDock=(DOCK_TOP-12)/((WATER0-1)*CS);   // the waterline must clear the dock
+  let sc=Math.min(SCR_W/((right-left)*CS),maxByDock); sc=Math.max(cover,Math.min(2.4,sc));
   const cw=W*CS*sc, ch=H*CS*sc;
-  let ox=-((left+right)/2*CS*sc-SCR_W/2), oy=-(top*CS*sc);
-  ox=Math.min(0,Math.max(SCR_W-cw,ox)); oy=Math.min(0,Math.max(SCR_H-ch,oy));
+  let ox=-((left+right)/2*CS*sc-SCR_W/2), oy=-CS*sc;   // the grid is pushed up by one tile
+  ox=Math.min(0,Math.max(SCR_W-cw,ox));
   return {sc,ox,oy,cw,ch,x0,x1,yt};
 }
 function applyCam(){
@@ -1246,6 +1263,10 @@ $('acts').addEventListener('click',e=>{
   }
   if(id==='fire'&&S.mode==='fire'&&S.aim){ doFire(u,S.aim,S.arc); return; }
   if(id==='move'&&S.mode==='move'&&S.mvSel&&S.mvSel.ok){ const m=S.mvSel; S.mvSel=null; doMove(u,m.x,m.y); return; }
+  if(id==='whack'||id==='slash'){   // exactly one enemy in reach: strike at once, no extra tap
+    const tg=S.units.filter(v=>v.alive&&v.team!==u.team&&Math.abs(v.x-u.x)<=1&&Math.abs(v.y-u.y)<=1);
+    if(tg.length===1){ S.mode='move'; S.aim=null; S.mvSel=null; doMelee(u,tg[0],id); return; }
+  }
   S.mode=id; S.aim=null; S.mvSel=null;
   if(id==='fire'){ S.aim=defaultAim(u); u.face=S.aim.x>=u.x+0.5?1:-1; }
   refresh();
@@ -1279,14 +1300,14 @@ $('squadpick').addEventListener('click',e=>{
 });
 renderSquadPick();
 $('wt').addEventListener('click',()=>{
-  waterOn=!waterOn; const b=$('wt').firstElementChild; b.textContent='Water: '+(waterOn?'ON':'OFF'); b.classList.toggle('on',waterOn);
+  waterOn=!waterOn; const b=$('wt').firstElementChild; b.textContent=(waterOn?'☑':'☐')+' Water'; b.classList.toggle('on',waterOn);
   newGame(true); refresh();   // the demo map behind the menu previews the choice
 });
 $('ma').addEventListener('click',()=>{
   moveArrows=!moveArrows; const b=$('ma').firstElementChild; b.textContent=(moveArrows?'☑':'☐')+' MovementArrows'; b.classList.toggle('on',moveArrows);
 });
 $('tf').addEventListener('click',()=>{
-  tilesFall=!tilesFall; const b=$('tf').firstElementChild; b.textContent='TilesFall: '+(tilesFall?'ON':'OFF'); b.classList.toggle('on',tilesFall);
+  tilesFall=!tilesFall; const b=$('tf').firstElementChild; b.textContent=(tilesFall?'☑':'☐')+' TilesFall'; b.classList.toggle('on',tilesFall);
 });
 $('pcpu').onclick=()=>start(true);
 $('p2p').onclick=()=>start(false);
