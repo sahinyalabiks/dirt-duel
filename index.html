@@ -1348,16 +1348,20 @@ function nextPlace(){
 }
 function pickPlace(fx,fy){
   const pl=S.place; if(!pl||cpuTurn()) return;
-  let best=null, bd=3.6;
-  for(const t of pl.tiles){ const d=Math.hypot(t.x+0.5-fx,t.y-0.4-fy); if(d<bd){ bd=d; best=t; } }
-  if(best){ if(!pl.sel||pl.sel.x!==best.x||pl.sel.y!==best.y){ pl.sel=best; updateHUD(); } }
-  else if(!pl.sel&&!placeToastT){ toast('Place on your own side — tap a green tile'); placeToastT=setTimeout(()=>{ placeToastT=0; },1500); }
+  const u=pl.seq[pl.i], g=S.grid;
+  let x=Math.max(0,Math.min(W-1,Math.floor(fx))); if(!placeSide(u.team,x)) x=u.team===0?W/2-1:W/2;   // taps over the enemy half land on our edge column
+  const y=Math.max(1,Math.min(H-2,Math.floor(fy)));
+  let land=-1;
+  if(free(g,x,y)) for(let yy=y;yy<H&&free(g,x,yy);yy++) if(standOK(S,x,yy,u.id)){ land=yy; break; }   // the soldier will fall to the first walkable tile
+  if(land<0){ if(!placeToastT){ toast('Invalid location'); placeToastT=setTimeout(()=>{ placeToastT=0; },1200); } return; }
+  if(!pl.sel||pl.sel.x!==x||pl.sel.ty!==y){ pl.sel={x,y:land,ty:y}; updateHUD(); }
 }
 let placeToastT=0;
-function confirmPlace(){
+function confirmPlace(instant){
   const pl=S.place; if(!pl||!pl.sel) return;
   const u=pl.seq[pl.i], t=pl.sel;
-  u.x=t.x; u.y=t.y; u.vx=t.x; u.vy=t.y-2.5; u.vyv=0; u.hidden=false; u.face=u.team===0?1:-1;
+  u.x=t.x; u.y=t.y; u.vx=t.x; u.vy=instant?t.y:t.ty;   // a human drop starts where the ghost was and falls to the ground
+  u.vyv=0; u.hidden=false; u.face=u.team===0?1:-1;
   pl.i++; nextPlace();
 }
 function aiPlace(){
@@ -1371,8 +1375,7 @@ function aiPlace(){
     const sc=Math.min(6,...own.map(v=>Math.abs(v.x-t.x)))+(t.y===SURF[t.x]-1?3:0)+Math.random()*2;
     if(sc>bs){ bs=sc; best=t; }
   }
-  pl.sel=best; updateHUD();
-  setTimeout(()=>{ if(S.place===pl&&pl.seq[pl.i]===u) confirmPlace(); },700);
+  pl.sel=best; confirmPlace(true);   // the CPU appears at once, fully opaque
 }
 function finishPlacement(){
   S.place=null; S.units.forEach(u=>{ u.hidden=false; });
@@ -1380,7 +1383,7 @@ function finishPlacement(){
 }
 function renderPlaceHUD(pl){
   const u=pl.seq[pl.i], t=TEAMS[u.team], n=pl.seq.filter(v=>v.team===u.team).indexOf(u)+1, cpu=cpuTurn();
-  const msg=cpu?'CPU is placing…':pl.sel?'Tap Confirm to lock it in':`Tap to place your ${TYPES[u.type].name}`;
+  const msg=cpu?'CPU is placing…':pl.sel?'Tap Confirm to lock it in':`Tap anywhere to place your ${TYPES[u.type].name}`;
   const pc=$('pcard'); pc.style.display='flex';
   pc.innerHTML=`<canvas width="72" height="84"></canvas><div><b style="color:${t.main}">${t.name.toUpperCase()}${cpu?' · CPU':''} · ${n}/3</b><br>${msg}</div>`;
   const g=pc.firstElementChild.getContext('2d'); ctx=g; g.save(); g.scale(2,2);
@@ -1627,11 +1630,6 @@ function drawPlacement(now){
   const pl=S.place; if(!pl) return;
   ctx.save(); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=2; ctx.setLineDash([6,6]);
   ctx.beginPath(); ctx.moveTo(W/2*CS,0); ctx.lineTo(W/2*CS,WATER0*CS); ctx.stroke(); ctx.restore();
-  if(cpuTurn()) return;
-  const pulse=.5+.5*Math.sin(now*0.006);
-  ctx.fillStyle='rgba(60,205,105,.55)';
-  for(const t of pl.tiles){ rr(ctx,t.x*CS+1,t.y*CS+2,CS-2,CS-3,4); ctx.fill(); }
-  if(pl.sel){ ctx.strokeStyle=`rgba(255,255,255,${.6+.4*pulse})`; ctx.lineWidth=2; rr(ctx,pl.sel.x*CS+1,pl.sel.y*CS+2,CS-2,CS-3,4); ctx.stroke(); }
 }
 function drawHighlights(now){
   const u=S.sel; if(!u||!u.alive||S.over||cpuTurn()||S.busy&&!S.rocket) { if(!(u&&S.busy)) return; return; }
@@ -1822,7 +1820,7 @@ function draw(now){
   drawHighlights(now); drawPlacement(now);
   const order=S.units.filter(u=>u.alive&&!u.hidden).sort((a,b)=>a.vy-b.vy);
   for(const u of order) drawUnit(u,now);
-  if(S.place&&S.place.sel){ const pl=S.place, u=pl.seq[pl.i], m=pl.sel; drawGhost({...u,x:m.x,y:m.y},{x:m.x,y:m.y,ok:true},now); }
+  if(S.place&&S.place.sel){ const pl=S.place, u=pl.seq[pl.i], m=pl.sel; drawGhost({...u,x:m.x,y:m.ty},{x:m.x,y:m.ty,ok:true},now); }
   drawRocket();
   drawWater(now);
   drawPreview(now);
