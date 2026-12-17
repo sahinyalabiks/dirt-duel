@@ -16,7 +16,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 30%,#2b3050,#0f111c 70%);overflow:hidden;font-family:"Trebuchet MS","Avenir Next",system-ui,sans-serif;color:#fff}
-#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0}   /* the world runs under a side cutout; only the HUD keeps clear of it */
 html,body{touch-action:manipulation;overscroll-behavior:none}
 /* on a real phone the game fills the screen: no decorative frame */
 body.bare #phone{padding:0;width:784px;height:392px;border-radius:0;box-shadow:none;background:none}
@@ -55,7 +55,7 @@ body.portrait #rot{display:flex}
 .mini{display:inline-flex;width:20px;height:20px;border-radius:7px;align-items:center;justify-content:center;font-size:12px}
 #squads{gap:4px}
 #squads .vs{opacity:.6;font-size:10px;margin:0 2px}
-#bar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:7px 20px 9px;background:rgba(18,22,44,.94);border-radius:22px 22px 0 0;box-shadow:0 -3px 0 rgba(0,0,0,.18)}
+#bar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:7px max(20px,calc(env(safe-area-inset-right)/var(--sc,1))) 9px max(20px,calc(env(safe-area-inset-left)/var(--sc,1)));background:rgba(18,22,44,.94);border-radius:22px 22px 0 0;box-shadow:0 -3px 0 rgba(0,0,0,.18)}
 #aprow{position:relative;display:flex;justify-content:center}
 #aprow .chip{padding:3px 12px;background:rgba(255,255,255,.1);box-shadow:none}
 #brow{display:flex;align-items:center;gap:9px;height:44px}
@@ -674,7 +674,9 @@ function camFor(grid){
   if(x1<0){ x0=0; x1=W-1; yt=0; }
   const mx=0.6, left=x0-mx, right=x1+1+mx;
   const cover=SCR_W/(W*CS);
-  let sc=SCR_W/((right-left)*CS); sc=Math.max(cover,Math.min(2.4,sc));
+  let sc=SCR_W/((right-left)*CS);
+  sc=Math.min(sc,2.4,304/(316-CS*yt));   // zoom out just enough that the order badge over a soldier on the highest ground stays on screen
+  sc=Math.max(cover,sc);
   const cw=W*CS*sc, ch=H*CS*sc;
   let ox, oy=DOCK_TOP-WATER0*CS*sc;   // the top of the granite / waterline meets the top of the bottom dock
   if(scrW>=cw) ox=(scrW-cw)/2;
@@ -683,7 +685,7 @@ function camFor(grid){
 }
 function applyCam(){
   const c=camFor(S.grid); S.cam=c;
-  cv.style.width=c.cw+'px'; cv.style.height=c.ch+'px'; cv.style.left=c.ox+'px'; cv.style.top=c.oy+'px'; if(S.place) updateDim();
+  cv.style.width=c.cw+'px'; cv.style.height=(c.ch+PADT*c.sc)+'px'; cv.style.left=c.ox+'px'; cv.style.top=(c.oy-PADT*c.sc)+'px'; if(S.place) updateDim();
 }
 const cpuTurn=()=>S&&S.vsCpu&&S.turn===1;
 const humanTurn=()=>!cpuTurn();
@@ -691,9 +693,10 @@ const alive=t=>S.units.filter(u=>u.alive&&u.team===t);
 
 /* ============================ RENDER SETUP ============================ */
 const cv=$('cv'); let ctx=cv.getContext('2d'); const mainCtx=ctx;
-cv.width=W*CS*DPR; cv.height=H*CS*DPR;
-const tc=document.createElement('canvas'); tc.width=cv.width; tc.height=cv.height; const tctx=tc.getContext('2d');
-const skyC=document.createElement('canvas'); skyC.width=cv.width; skyC.height=cv.height;
+const PADT=40;   // spare canvas above the map so badges over the highest soldiers aren't clipped
+cv.width=W*CS*DPR; cv.height=(H*CS+PADT)*DPR;
+const tc=document.createElement('canvas'); tc.width=W*CS*DPR; tc.height=H*CS*DPR; const tctx=tc.getContext('2d');
+const skyC=document.createElement('canvas'); skyC.width=W*CS*DPR; skyC.height=H*CS*DPR;
 const P=[], debris=[];
 const hash=(x,y)=>{ let h=(x*73856093)^(y*19349663); h=(h^(h>>>13))*1274126177; return (h^(h>>>16))>>>0; };
 
@@ -1166,7 +1169,7 @@ async function aiTurn(){
 /* ============================ INPUT ============================ */
 function toCell(e){
   const r=cv.getBoundingClientRect();
-  const fx=(e.clientX-r.left)/r.width*W, fy=(e.clientY-r.top)/r.height*H;
+  const fx=(e.clientX-r.left)/r.width*W, fy=(e.clientY-r.top)/r.height*(H+PADT/CS)-PADT/CS;
   return {fx,fy,cx:Math.floor(fx),cy:Math.floor(fy)};
 }
 /* dig arrows float beside the digger: straight, up-diagonal, down-diagonal, on whichever side is diggable */
@@ -1821,8 +1824,8 @@ function drawBackdrop(now){
 }
 function draw(now){
   drawBackdrop(now);
-  ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.clearRect(0,0,W*CS,H*CS);
+  ctx.setTransform(DPR,0,0,DPR,0,PADT*DPR);
+  ctx.clearRect(0,-PADT,W*CS,H*CS+PADT);
   ctx.save();
   if(S.shake>0) ctx.translate(rnd(-S.shake,S.shake)*.5,rnd(-S.shake,S.shake)*.5);
   ctx.drawImage(tc,0,0,W*CS,H*CS);
@@ -1862,7 +1865,7 @@ function fit(){
   scrW=bare?Math.max(784,Math.round(aw/s)):784;
   $('screen').style.width=scrW+'px'; if(bare) $('phone').style.width=scrW+'px'; else $('phone').style.width='';
   const bgc=$('bg'); bgc.style.width=scrW+'px'; bgc.width=scrW*BGK; bgc.height=392*BGK;
-  $('phone').style.transform=`scale(${s})`;
+  $('phone').style.transform=`scale(${s})`; $('phone').style.setProperty('--sc',s);
   if(S) applyCam();
 }
 addEventListener('resize',fit); addEventListener('orientationchange',()=>setTimeout(fit,200)); fit();
