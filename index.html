@@ -156,7 +156,7 @@ body.portrait #rot{display:flex}
 (function(){
 'use strict';
 /* ============================ CONSTANTS ============================ */
-const W=54,H=24,CS=14,AP_MAX=10,R_BLAST=4,WATER0=20,WATER_MIN=11,DPR=2;
+const W=54,H=23,CS=14,AP_MAX=10,R_BLAST=4,WATER0=19,WATER_MIN=11,DPR=2;
 const TEAMS=[{name:'Blue',main:'#4f8df0',dark:'#2c5db8'},{name:'Red',main:'#ef6a5a',dark:'#b73c30'}];
 const TYPES={digger:{name:'Digger',hp:12,ic:'⛏️'},bazooka:{name:'Bazooka',hp:10,ic:'🚀'},ninja:{name:'Ninja',hp:8,ic:'🥷'},laser:{name:'LaserGuy',hp:9,ic:'⚡'},rocketeer:{name:'Rocketeer',hp:9,ic:'🧑‍🚀'},shotgun:{name:'Shotgunner',hp:10,ic:'🔫'}};
 const POOL=['ninja','digger','shotgun','laser','rocketeer','bazooka'];          // also the play priority (bazooka always last)
@@ -464,15 +464,15 @@ function fireShot(st,u,aim,arc){
 /* land amount presets: base = lowland surface row, amp = height of the central mountain,
    caves = number of cave pockets, minRow = highest the ground may rise, waterMin = how far the tide can climb */
 const LAND={
-  small:{base:14,amp:9,caves:6,minRow:0,waterMin:11,islandLo:3.5},
-  medium:{base:10,amp:6,caves:6,minRow:4,waterMin:9,islandLo:2.5},
-  big:{base:6,amp:3,caves:5,minRow:3,waterMin:7,islandLo:2.5}
+  small:{base:14,amp:9,caves:6,minRow:0,waterMin:11,islandLo:4.5},
+  medium:{base:10,amp:6,caves:6,minRow:4,waterMin:9,islandLo:3.5},
+  big:{base:6,amp:3,caves:5,minRow:3,waterMin:7,islandLo:3.5}
 };
 let landSize='medium', SURF=[];
 function genTerrain(){
   const LP=LAND[landSize];
   const g=new Uint8Array(W*H), surf=[];
-  const p1=rnd(0,6.28), p2=rnd(0,6.28), slope=Math.max(2.6,(22-LP.base)/5);
+  const p1=rnd(0,6.28), p2=rnd(0,6.28), slope=Math.max(2.6,(21-LP.base)/5);
   for(let x=0;x<W;x++){
     let s=LP.base-LP.amp*Math.exp(-Math.pow((x-27)/9.5,2))+1.4*Math.sin(x*0.45+p1)+0.9*Math.sin(x*0.19+p2);
     if(x<5) s+=(5-x)*slope; if(x>48) s+=(x-48)*slope;
@@ -668,10 +668,10 @@ function camFor(grid){
   for(let y=0;y<WATER0;y++) for(let x=0;x<W;x++) if(grid[y*W+x]>0){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<yt)yt=y; }
   if(x1<0){ x0=0; x1=W-1; yt=0; }
   const mx=0.6, left=x0-mx, right=x1+1+mx;
-  const cover=SCR_W/(W*CS), maxByDock=(DOCK_TOP-12)/((WATER0-1)*CS);   // the waterline must clear the dock
-  let sc=Math.min(SCR_W/((right-left)*CS),maxByDock); sc=Math.max(cover,Math.min(2.4,sc));
+  const cover=SCR_W/(W*CS);
+  let sc=SCR_W/((right-left)*CS); sc=Math.max(cover,Math.min(2.4,sc));
   const cw=W*CS*sc, ch=H*CS*sc;
-  let ox, oy=-CS*sc;   // the grid is pushed up by one tile
+  let ox, oy=DOCK_TOP-WATER0*CS*sc;   // the top of the granite / waterline meets the top of the bottom dock
   if(scrW>=cw) ox=(scrW-cw)/2;
   else{ ox=-((left+right)/2*CS*sc-scrW/2); ox=Math.min(0,Math.max(scrW-cw,ox)); }
   return {sc,ox,oy,cw,ch,x0,x1,yt};
