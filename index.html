@@ -49,6 +49,7 @@ body.portrait #rot{display:flex}
 #apbar i{display:block;height:100%;border-radius:4px;background:#ffd84d;box-shadow:0 0 6px #ffd84d;transition:width .15s}
 #hint{position:absolute;left:50%;top:9px;transform:translateX(-50%);pointer-events:none;background:rgba(18,22,44,.62);backdrop-filter:blur(4px);font-size:12px;line-height:1.3;padding:6px 13px;border-radius:15px;font-weight:700;color:#e6ebff;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.2)}
 #hint:empty{display:none}
+.botmsg{font:800 15px/1 "Trebuchet MS",system-ui,sans-serif;color:#e6ebff;letter-spacing:.3px;display:flex;align-items:center;height:38px}
 #dim{position:absolute;top:0;bottom:0;display:none;pointer-events:none;background:rgba(10,14,34,.55)}
 #pcard{position:absolute;left:50%;top:9px;transform:translateX(-50%);pointer-events:none;display:none;align-items:center;gap:9px;background:rgba(18,22,44,.8);backdrop-filter:blur(4px);padding:5px 16px 5px 9px;border-radius:18px;color:#e6ebff;font-weight:700;font-size:12px;line-height:1.35;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.2)}
 #pcard canvas{width:32px;height:37px}#pcard b{font-size:11px;letter-spacing:.5px}
@@ -1396,8 +1397,8 @@ function renderPlaceHUD(pl){
   drawUnit({type:u.type,team:u.team,id:u.id,face:u.team===0?1:-1,vx:18/CS-.5,vy:37/CS-1,hp:1,maxhp:1,alive:true,hurt:0,moving:false,atk:0,ang:0,icon:true},0);
   g.restore(); ctx=mainCtx;
   $('hint').textContent='';
-  $('acts').innerHTML=`<button class="btn ${pl.sel&&!cpu?'go':''}" data-a="place" ${pl.sel&&!cpu?'':'disabled'}>✅ Confirm placement</button>`;
-  $('bar').style.opacity=cpu?.55:1;
+  $('acts').innerHTML=cpu?'<div class="botmsg">Bot Playing..</div>':`<button class="btn ${pl.sel?'go':''}" data-a="place" ${pl.sel?'':'disabled'}>✅ Confirm placement</button>`;
+  $('bar').style.opacity=1;
 }
 
 /* ============================ HUD ============================ */
@@ -1433,7 +1434,7 @@ function updateDim(){
 }
 function updateHUD(){
   const pl=S.place; updateDim();
-  $('end').style.display=pl?'none':''; $('aprow').style.display=pl?'none':''; $('pcard').style.display=pl?'flex':'none';
+  $('end').style.display=pl||cpuTurn()?'none':''; $('aprow').style.display=pl?'none':''; $('pcard').style.display=pl?'flex':'none';
   if(pl){ renderPlaceHUD(pl); return; }
   const t=TEAMS[S.turn];
   $('who').innerHTML=`<span class="dot" style="background:${t.main}"></span>${t.name}${cpuTurn()?' (CPU)':''} · Round ${S.round}`;
@@ -1459,7 +1460,8 @@ function updateHUD(){
   const lockNote='';
   $('hint').textContent=S.over?'':cpuTurn()?'CPU is thinking…':(ap<=0?'Out of AP':lockNote+(hintTxt[S.mode]||'')+'');
   $('end').classList.toggle('pulse',!cpuTurn()&&ap<STEP);
-  $('bar').style.opacity=cpuTurn()?.55:1;
+  $('bar').style.opacity=1;
+  if(cpuTurn()&&!S.over) $('acts').innerHTML='<div class="botmsg">Bot Playing..</div>';
 }
 
 /* ============================ DRAWING ============================ */
