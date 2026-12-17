@@ -162,18 +162,18 @@ body.portrait #rot{display:flex}
 /* ============================ CONSTANTS ============================ */
 const W=54,H=23,CS=14,AP_MAX=10,R_BLAST=4,WATER0=19,WATER_MIN=11,DPR=2;
 const TEAMS=[{name:'Blue',main:'#4f8df0',dark:'#2c5db8'},{name:'Red',main:'#ef6a5a',dark:'#b73c30'}];
-const TYPES={digger:{name:'Digger',hp:12,ic:'⛏️'},bazooka:{name:'Bazooka',hp:10,ic:'🚀'},ninja:{name:'Ninja',hp:8,ic:'🥷'},laser:{name:'LaserGuy',hp:9,ic:'⚡'},rocketeer:{name:'Rocketeer',hp:9,ic:'🧑‍🚀'},shotgun:{name:'Shotgunner',hp:10,ic:'🔫'}};
+const TYPES={digger:{name:'Digger',hp:24,ic:'⛏️'},bazooka:{name:'Bazooka',hp:20,ic:'🚀'},ninja:{name:'Ninja',hp:16,ic:'🥷'},laser:{name:'LaserGuy',hp:18,ic:'⚡'},rocketeer:{name:'Rocketeer',hp:18,ic:'🧑‍🚀'},shotgun:{name:'Shotgunner',hp:20,ic:'🔫'}};
 const POOL=['ninja','digger','shotgun','laser','rocketeer','bazooka'];          // also the play priority (bazooka always last)
 const SQUAD=[['ninja','digger','bazooka'],['ninja','digger','bazooka']];   // chosen in the start menu
 const STEP=0.5;   // raw cost per tile; a move is paid as ceil(tiles/2): two tiles per AP (see apCost)
 const apCost=c=>Math.ceil(c-1e-9);
 const FALL_DMG=0; // HP lost per cell fallen beyond 3 (0 = falls are harmless; the sea still kills)
 const COST={dig:1,whack:2,fire:6,tele:6,slash:4,shot:3,laser:6,gun:4};
-const GUN={bullets:5,spread:0.11,dmg:1,gap:250};   // rocketeer machine gun: 5 bullets, each flies at a random angle inside the cone (±spread rad), 0.25s apart
-const LASER={power:8};   // beam damage starts at 8 and drops by 1 for every dirt tile it burns through
-const SHOT={pellets:5,spread:0.17,range:90,dmg:1};   // shotgun: 5 pellets in a fan of ±spread rad, 1 damage each, strong up close, each pellet that hits dirt breaks that tile
+const GUN={bullets:5,spread:0.11,dmg:2,gap:250};   // rocketeer machine gun: 5 bullets, each flies at a random angle inside the cone (±spread rad), 0.25s apart
+const LASER={power:16};   // beam damage starts at 16 and drops by 2 for every dirt tile it burns through
+const SHOT={pellets:5,spread:0.17,range:90,dmg:2};   // shotgun: 5 pellets in a fan of ±spread rad, 1 damage each, strong up close, each pellet that hits dirt breaks that tile
 const fireCost=u=>u&&u.type==='shotgun'?COST.shot:u&&u.type==='laser'?COST.laser:u&&u.type==='rocketeer'?COST.gun:COST.fire;
-const DMG={whack:2.5,slash:2.5};
+const DMG={whack:5,slash:5};
 const $=id=>document.getElementById(id);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -372,7 +372,7 @@ function fireShotgun(st,u,aim){
   const e=settleUnits(st); res.falls=e.falls; res.deaths.push(...e.deaths);
   sp.res=res; return sp;
 }
-/* laser: one straight beam. Starts at 8 damage, each dirt tile it destroys costs 1 power; it stops at bedrock, the sea, the screen edge, or the first soldier it hits (who takes whatever power is left). */
+/* laser: one straight beam. Starts at 16 damage, each dirt tile it destroys costs 2 power; it stops at bedrock, the sea, the screen edge, or the first soldier it hits (who takes whatever power is left). */
 function fireLaser(st,u,aim){
   const sx=u.x+0.5, sy=u.y-0.45;
   let dx=aim.x-sx, dy=aim.y-sy;
@@ -387,7 +387,7 @@ function fireLaser(st,u,aim){
     const cx=Math.floor(px), cy=Math.floor(py), k=idx(cx,cy);
     if(solid(st.grid,cx,cy)){
       if(st.grid[k]===2){ hit={type:'ground',x:px,y:py}; break; }
-      if(!seen.has(k)){ seen.add(k); cells.push(k); power-=1; if(power<=0){ hit={type:'ground',x:px,y:py}; break; } }
+      if(!seen.has(k)){ seen.add(k); cells.push(k); power-=2; if(power<=0){ hit={type:'ground',x:px,y:py}; break; } }
       continue;
     }
     const v=unitAt(st,cx,cy,u.id);
@@ -443,7 +443,7 @@ function explode(st,cx,cy){
     if(!u.alive) continue;
     const d=Math.hypot(u.x+0.5-cx,u.y-cy);
     if(d<=R_BLAST+0.9){
-      const dmg=Math.max(3,Math.round(10-2*d))/2;
+      const dmg=Math.max(3,Math.round(10-2*d));
       u.hp-=dmg; res.hits.push({u,dmg});
       if(u.hp<=0){ u.hp=0; u.alive=false; res.deaths.push({u,why:'blast'}); }
     }
@@ -563,7 +563,7 @@ function carvePit(st){
 }
 /* fairness: a soldier must not start with an unobstructed shot, or an easy walk, to an enemy soldier */
 function spawnConflicts(st,spots){
-  const mk=(team,x,y,id)=>({id,team,type:'digger',x,y,hp:10,maxhp:10,alive:true,face:team?-1:1});
+  const mk=(team,x,y,id)=>({id,team,type:'digger',x,y,hp:20,maxhp:20,alive:true,face:team?-1:1});
   const units=[]; spots.forEach((s,i)=>{ units.push(mk(0,s.x,s.y,i)); units.push(mk(1,W-1-s.x,s.y,i+3)); });
   const t={grid:st.grid,units,water:st.water!==undefined?st.water:WATER0};
   let bad=0;
