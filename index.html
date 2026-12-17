@@ -89,6 +89,8 @@ body.portrait #rot{display:flex}
 #menu p{margin:0;font-size:14px;font-weight:700;color:#d7e2ff}
 .seg{display:flex;gap:6px;background:rgba(255,255,255,.1);padding:5px;border-radius:18px}
 .seg button{border:0;border-radius:13px;padding:8px 16px;font:900 13px/1 "Trebuchet MS",system-ui,sans-serif;color:#dfe7ff;background:transparent;cursor:pointer}
+.seg.opt{padding:4px;border-radius:16px}
+.seg.opt button{padding:8px 10px;font-size:11px}
 .seg button.on{background:#ffe27a;color:#3a2a05;box-shadow:0 3px 0 #cfa22a}
 .big{border:0;border-radius:16px;padding:12px 26px;font:900 16px/1 "Trebuchet MS",system-ui,sans-serif;cursor:pointer;color:#1b2147;background:#fff;box-shadow:0 5px 0 #9aa5d6}
 .big.go{background:#45d47c;color:#06301b;box-shadow:0 5px 0 #249a52}
@@ -127,7 +129,7 @@ body.portrait #rot{display:flex}
    <div class="overlay show" id="menu">
     <h1>DIRT DUEL</h1>
     <p>Dig. Blast. Drown them in the sea.</p>
-    <div class="row" style="align-items:center;gap:10px"><div class="seg" id="land"><button data-l="big">Big Land</button><button data-l="medium" class="on">Medium Land</button><button data-l="small">Small Land</button></div><div class="seg" id="tf"><button title="Loose terrain falls into the sea">TilesFall: OFF</button></div><div class="seg" id="ma"><button title="Walk with left/right step arrows (the Rocketeer keeps tap-to-fly)">☐ MovementArrows</button></div></div>
+    <div class="row" style="align-items:center;gap:10px"><div class="seg" id="land"><button data-l="big">Big Land</button><button data-l="medium" class="on">Medium Land</button><button data-l="small">Small Land</button></div><div class="seg opt" id="tf"><button title="Loose terrain falls into the sea">TilesFall: OFF</button></div><div class="seg opt" id="ma"><button class="on" title="Walk with left/right step arrows (the Rocketeer keeps tap-to-fly)">☑ MovementArrows</button></div><div class="seg opt" id="wt"><button title="Turn the sea on (off = indestructible granite floor, nobody can drown)">Water: OFF</button></div></div>
     <div id="squadpick"></div>
     <div class="row"><button class="big go" id="pcpu">▶ Play vs CPU</button><button class="big" id="p2p">👥 Pass &amp; Play</button></div>
    </div>
@@ -139,14 +141,15 @@ body.portrait #rot{display:flex}
 (function(){
 'use strict';
 /* ============================ CONSTANTS ============================ */
-const W=54,H=26,CS=14,AP_MAX=20,R_BLAST=4,WATER0=22,WATER_MIN=13,DPR=2;
+const W=54,H=26,CS=14,AP_MAX=10,R_BLAST=4,WATER0=22,WATER_MIN=13,DPR=2;
 const TEAMS=[{name:'Blue',main:'#4f8df0',dark:'#2c5db8'},{name:'Red',main:'#ef6a5a',dark:'#b73c30'}];
 const TYPES={digger:{name:'Digger',hp:12,ic:'⛏️'},bazooka:{name:'Bazooka',hp:10,ic:'🚀'},ninja:{name:'Ninja',hp:8,ic:'🥷'},laser:{name:'LaserGuy',hp:9,ic:'⚡'},rocketeer:{name:'Rocketeer',hp:9,ic:'🧑‍🚀'},shotgun:{name:'Shotgunner',hp:10,ic:'🔫'}};
 const POOL=['ninja','digger','shotgun','laser','rocketeer','bazooka'];          // also the play priority (bazooka always last)
 const SQUAD=[['ninja','digger','bazooka'],['ninja','digger','bazooka']];   // chosen in the start menu
-const STEP=1;   // AP per tile walked (all AP values are whole numbers)
+const STEP=0.5;   // raw cost per tile; a move is paid as ceil(tiles/2): two tiles per AP (see apCost)
+const apCost=c=>Math.ceil(c-1e-9);
 const FALL_DMG=0; // HP lost per cell fallen beyond 3 (0 = falls are harmless; the sea still kills)
-const COST={dig:2,whack:4,fire:12,tele:12,slash:8,shot:6,laser:12,gun:8};
+const COST={dig:1,whack:2,fire:6,tele:6,slash:4,shot:3,laser:6,gun:4};
 const GUN={bullets:5,spread:0.11,dmg:1,gap:250};   // rocketeer machine gun: 5 bullets, each flies at a random angle inside the cone (±spread rad), 0.25s apart
 const LASER={power:8};   // beam damage starts at 8 and drops by 1 for every dirt tile it burns through
 const SHOT={pellets:5,spread:0.17,range:90,dmg:1};   // shotgun: 5 pellets in a fan of ±spread rad, 1 damage each, strong up close, each pellet that hits dirt breaks that tile
@@ -173,7 +176,8 @@ function standOK(st,x,y,sid){
 function cloneState(st){ return {grid:st.grid.slice(),units:st.units.map(u=>({...u})),water:st.water}; }
 
 /* terrain not connected to bedrock (bottom row) falls into the sea */
-let moveArrows=false;   // menu option: walkers move with left/right step arrows instead of tap-to-pick
+let waterOn=false;   // menu option: off = no sea, granite floor, nobody drowns
+let moveArrows=true;   // menu option: walkers move with left/right step arrows instead of tap-to-pick
 const arrowMode=u=>moveArrows&&!!u&&u.type!=='rocketeer';
 let tilesFall=false;   // menu option: when off, loose terrain simply stays where it is (Worms-style)
 function settleTerrain(st,force){
@@ -485,6 +489,7 @@ function genTerrain(){
   // mirror the left half onto the right half (centre line between columns 26 and 27)
   for(let x=0;x<W/2;x++) for(let y=0;y<H;y++) g[idx(W-1-x,y)]=g[idx(x,y)];
   settleTerrain({grid:g},true);
+  if(!waterOn) for(let y=WATER0;y<H;y++) for(let x=0;x<W;x++) g[idx(x,y)]=2;   // granite where the sea would be
   return g;
 }
 /* label connected pockets of empty space; the sky is whichever pocket contains the top-left cell */
@@ -544,7 +549,7 @@ function spawnConflicts(st,spots){
   const t={grid:st.grid,units,water:st.water!==undefined?st.water:WATER0};
   let bad=0;
   for(const a of units.filter(u=>u.team===0)){
-    const R=reachMap(t,a,12);                         // can walk toward an enemy and still have AP to strike
+    const R=reachMap(t,a,6);                         // can walk toward an enemy and still have AP to strike
     for(const b of units.filter(u=>u.team===1)){
       let walk=false; for(const [k,n] of R){ if(Math.abs(n.x-b.x)<=1&&Math.abs(n.y-b.y)<=1){ walk=true; break; } }
       let los=false; const dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx,dy);
@@ -628,7 +633,7 @@ function newUnits(st){
 let S=null;
 function newGame(vsCpu){
   const grid=genTerrain();
-  S={grid,units:[],water:WATER0,waterV:WATER0,waterMin:LAND[landSize].waterMin,turn:0,round:1,ap:AP_MAX,busy:false,over:false,vsCpu,
+  S={grid,units:[],noWater:!waterOn,water:waterOn?WATER0:H+6,waterV:waterOn?WATER0:H+6,waterMin:LAND[landSize].waterMin,turn:0,round:1,ap:AP_MAX,busy:false,over:false,vsCpu,
      sel:null,mode:'move',aim:null,arc:'low',reach:null,tele:null,dig:null,melee:null,preview:null,hover:null,rocket:null,shake:0};
   S.units=newUnits(S);
   // unfair openings (an enemy in easy reach / clear sight) are re-rolled with a fresh map
@@ -689,7 +694,7 @@ function redrawTerrain(){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const v=g[idx(x,y)]; if(!v) continue;
     const px=x*CS,py=y*CS,h=hash(x,y);
-    if(v===2){ c.fillStyle=(h&1)?'#4a4066':'#443a5e'; c.fillRect(px,py,CS,CS); continue; }
+    if(v===2){ c.fillStyle=S.noWater?((h&1)?'#8d929c':'#848994'):((h&1)?'#4a4066':'#443a5e'); c.fillRect(px,py,CS,CS); if(S.noWater&&(h>>3)%5===0){ c.fillStyle='rgba(255,255,255,.18)'; c.fillRect(Math.round(px+3+((h>>5)%7)),Math.round(py+3+((h>>8)%7)),3,2); } continue; }
     c.fillStyle=['#bc7e49','#b57741','#af703c','#b97b46'][h&3]; c.fillRect(px,py,CS,CS);
     if((h>>3)%4===0){ c.fillStyle='rgba(255,226,170,.38)'; c.fillRect(Math.round(px+3+((h>>5)%8)),Math.round(py+3+((h>>8)%8)),3,3); }
     if((h>>4)%6===0){ c.fillStyle='rgba(110,64,30,.55)'; c.fillRect(Math.round(px+4+((h>>7)%6)),Math.round(py+4+((h>>9)%6)),4,4); }
@@ -704,7 +709,7 @@ function redrawTerrain(){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const v=g[idx(x,y)]; if(!v) continue;
     const px=x*CS,py=y*CS, tE=!sol(x,y-1),bE=!sol(x,y+1),lE=!sol(x-1,y),rE=!sol(x+1,y);
-    const col=v===2?'#2a2340':null;
+    const col=v===2?(S.noWater?'#4d525c':'#2a2340'):null;
     const line=(x1,y1,x2,y2,top)=>{ c.strokeStyle=col||edgeCol(x,y,top); c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); };
     if(tE) line(px+(lE?r:0),py,px+CS-(rE?r:0),py,true);
     if(bE) line(px+(lE?r:0),py+CS,px+CS-(rE?r:0),py+CS,false);
@@ -798,11 +803,15 @@ async function settleAfterTerrain(extraWait){
   handleResult(e);
   await wait(removed.length?700:(e.falls.length||e.deaths.length?450:extraWait||0));
 }
-async function doMove(u,tx,ty){
-  const R=reachMap(S,u,S.ap), node=R.get(ty*W+tx);
-  if(!node||(tx===u.x&&ty===u.y)) return;
-  const path=node.route;
-  S.busy=true; S.lock=u; spend(node.cost); u.moving=1; S.reach=S.reachAll=null; S.mvSel=null;
+async function doMove(u,tx,ty,forced){
+  let path, pay;
+  if(forced){ path=forced.route.map(t=>({x:t.x,y:t.y,sd:t.dmg||0})); pay=forced.cost; }   // arrow step: fixed route, flat cost
+  else{
+    const R=reachMap(S,u,S.ap), node=R.get(ty*W+tx);
+    if(!node||(tx===u.x&&ty===u.y)) return;
+    path=node.route; pay=apCost(node.cost);
+  }
+  S.busy=true; S.lock=u; spend(pay); u.moving=1; S.reach=S.reachAll=null; S.mvSel=null;
   for(const p of path){
     if(p.x!==u.x) u.face=p.x>u.x?1:-1;
     const drop=p.y-u.y; u.x=p.x; u.y=p.y;
@@ -957,7 +966,7 @@ function endTurn(){
   S.queue=S.queue.filter(u=>u.alive);
   if(S.cur&&S.queue.includes(S.cur)){ S.queue=S.queue.filter(u=>u!==S.cur); S.queue.push(S.cur); }   // the soldier that just played goes to the back
   S.turnN++; S.round=1+Math.floor(S.turnN/6);
-  if(S.turnN%6===0&&S.round>=7){
+  if(S.turnN%6===0&&S.round>=7&&!S.noWater){
     S.water=Math.max(S.waterMin,S.water-1);
     toast('🌊 The tide is rising!');
     const e=settleUnits(S); handleResult(e);
@@ -1008,7 +1017,7 @@ function aiPick(){
             const aim={x:f.x+0.5,y:f.y+0.1};
             const c=cloneState(st), cu=c.units[ui]; cu.x=n.x; cu.y=n.y; cu.face=f.x>=n.x?1:-1;
             fireGunPlan(c,cu,aim);
-            const sc=scoreDelta(st,c,me)-n.cost*0.125;
+            const sc=scoreDelta(st,c,me)-n.cost*0.25;
             if(sc>1.2){ shot=true; cons(sc,(n.cost>0?[{t:'move',u,x:n.x,y:n.y}]:[]).concat([{t:'fire',u,aim,arc:'low'}]),n.cost+COST.gun); }
           }
         }
@@ -1034,7 +1043,7 @@ function aiPick(){
             const aim={x:f.x+0.5,y:f.y+oy};
             const c=cloneState(st), cu=c.units[ui]; cu.x=n.x; cu.y=n.y; cu.face=f.x>=n.x?1:-1;
             if(!W_.sim(c,cu,aim)) continue;
-            const sc0=scoreDelta(st,c,me)-n.cost*0.15;
+            const sc0=scoreDelta(st,c,me)-n.cost*0.3;
             const gap1=gapFrom(c.grid,n.x,n.y), prog=gap0-gap1;
             const sc=sc0+(prog>0?prog*0.9+(gap1===0?2:0):0);
             if(sc0>W_.thr||(prog>0&&sc>0.8&&sc0>-4)){ shot=true; cons(sc,(n.cost>0?[{t:'move',u,x:n.x,y:n.y}]:[]).concat([{t:'fire',u,aim,arc:'low'}]),n.cost+W_.cost); }
@@ -1215,6 +1224,17 @@ cv.addEventListener('pointermove',e=>{
   if(moveDrag&&S&&S.mode==='move'&&!S.busy){ const {fx,fy}=toCell(e); pickMove(fx,fy); }
 });
 
+/* arrow step: walk two tiles in direction d for 1 AP; if the landing tile is taken, keep walking (through soldiers) to the first free tile.
+   Where a wall stops us after one tile, a single tile still counts. Returns the route (array of stepTarget nodes) or null. */
+function arrowRoute(st,u,d){
+  let x=u.x,y=u.y; const route=[]; let one=null;
+  for(let i=0;i<10;i++){
+    const t=stepTarget(st,x,y,d,u); if(!t) break;
+    route.push(t); x=t.x; y=t.y;
+    if(!t.noStop){ if(route.length>=2) return route.slice(); if(!one) one=route.slice(); }
+  }
+  return one;
+}
 const lockedOut=u=>S.cur&&S.cur.alive&&S.cur!==u;   // a turn's AP belongs to the first soldier who acts
 function selectUnit(u){ if(S.busy||!u||!u.alive) return; if(lockedOut(u)){ toast(`Soldier ${ordOf(S.cur)} (${TYPES[S.cur.type].name}) plays this turn`); return; } S.sel=u; S.mode='move'; S.aim=null; refresh(); }
 $('acts').addEventListener('click',e=>{
@@ -1222,7 +1242,7 @@ $('acts').addEventListener('click',e=>{
   const id=b.dataset.a, u=S.sel; if(!u) return;
   if(id==='stepL'||id==='stepR'){
     const o=S.stepArrows&&S.stepArrows.find(a=>a.d===(id==='stepL'?-1:1)); if(!o||!o.ok) return;
-    S.mode='move'; S.aim=null; doMove(u,o.t.x,o.t.y); return;
+    const last=o.route[o.route.length-1]; S.mode='move'; S.aim=null; doMove(u,last.x,last.y,{route:o.route,cost:1}); return;
   }
   if(id==='fire'&&S.mode==='fire'&&S.aim){ doFire(u,S.aim,S.arc); return; }
   if(id==='move'&&S.mode==='move'&&S.mvSel&&S.mvSel.ok){ const m=S.mvSel; S.mvSel=null; doMove(u,m.x,m.y); return; }
@@ -1258,6 +1278,10 @@ $('squadpick').addEventListener('click',e=>{
   renderSquadPick(); newGame(true); refresh();
 });
 renderSquadPick();
+$('wt').addEventListener('click',()=>{
+  waterOn=!waterOn; const b=$('wt').firstElementChild; b.textContent='Water: '+(waterOn?'ON':'OFF'); b.classList.toggle('on',waterOn);
+  newGame(true); refresh();   // the demo map behind the menu previews the choice
+});
 $('ma').addEventListener('click',()=>{
   moveArrows=!moveArrows; const b=$('ma').firstElementChild; b.textContent=(moveArrows?'☑':'☐')+' MovementArrows'; b.classList.toggle('on',moveArrows);
 });
@@ -1276,9 +1300,9 @@ function refresh(){
   S.reach=S.reachAll=S.tele=S.dig=S.melee=S.preview=S.stepArrows=null;
   S.mvSel=null;   // any refresh (new unit, mode, turn, finished action) drops the move preview
   if(u&&u.alive&&!S.over&&!cpuTurn()){
-    if(arrowMode(u)) S.stepArrows=[-1,1].map(d=>{ const t=stepTarget(S,u.x,u.y,d,u); return {d,t,ok:!!t&&!t.noStop&&S.ap>=t.cost-1e-9}; });
+    if(arrowMode(u)) S.stepArrows=[-1,1].map(d=>{ const r=arrowRoute(S,u,d); return {d,route:r,ok:!!r&&S.ap>=1}; });
     if(S.mode==='move'){
-      if(!arrowMode(u)){ S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,199); }
+      if(!arrowMode(u)){ S.reach=reachMap(S,u,S.ap); S.reachAll=reachMap(S,u,99); }
     }
     else if(S.mode==='tele'){ const set=new Set(); for(let y=1;y<H-1;y++)for(let x=0;x<W;x++) if(standOK(S,x,y,u.id)) set.add(y*W+x); S.tele=set; }
     else if(S.mode==='dig') S.dig=digOptions(S,u);
@@ -1303,8 +1327,8 @@ function updateHUD(){
   const u=S.sel, ap=S.ap, acts=[];
   if(u&&u.alive){
     const mv=S.mode==='move'&&S.mvSel&&S.mvSel.ok?S.mvSel:null;
-    if(mv) acts.push({id:'move',ic:'✅',lb:'Confirm move',cost:(Number.isInteger(mv.cost)?mv.cost:mv.cost.toFixed(1))+' AP',on:true,cls:'go'});
-    else if(!arrowMode(u)) acts.push({id:'move',ic:'👟',lb:'Move',cost:'1/step',on:ap>=STEP});
+    if(mv) acts.push({id:'move',ic:'✅',lb:'Confirm move',cost:apCost(mv.cost)+' AP',on:true,cls:'go'});
+    else if(!arrowMode(u)) acts.push({id:'move',ic:'👟',lb:'Move',cost:'2/AP',on:ap>=STEP});
     if(u.type==='digger'){ acts.push({id:'dig',ic:'⛏️',lb:'Dig',cost:COST.dig,on:ap>=COST.dig},{id:'whack',ic:'🔨',lb:'Whack',cost:COST.whack,on:ap>=COST.whack}); }
     if(u.type==='bazooka'){ const ready=S.mode==='fire'; acts.push({id:'fire',ic:'🚀',lb:ready?'FIRE!':'Fire',cost:COST.fire,on:ap>=COST.fire,cls:ready?'fire':''}); }
     if(u.type==='shotgun'){ const ready=S.mode==='fire'; acts.push({id:'fire',ic:'🔫',lb:ready?'FIRE!':'Shoot',cost:COST.shot,on:ap>=COST.shot,cls:ready?'fire':''}); }
@@ -1520,7 +1544,7 @@ function drawHighlights(now){
         path.forEach((p,i)=>{ const X=(p.x+.5)*CS,Y=(p.y+.5)*CS; i?ctx.lineTo(X,Y):ctx.moveTo(X,Y); }); ctx.stroke(); ctx.setLineDash([]);
       }
       drawGhost(u,m,now);
-      const X=(m.x+.5)*CS, Y=Math.max(14,(m.y-1)*CS-30), txt=m.ok?(Number.isInteger(m.cost)?m.cost:m.cost.toFixed(1))+' AP':m.cut?"Can't reach":'Not enough AP';
+      const X=(m.x+.5)*CS, Y=Math.max(14,(m.y-1)*CS-30), txt=m.ok?apCost(m.cost)+' AP':m.cut?"Can't reach":'Not enough AP';
       ctx.font='800 10px "Trebuchet MS",sans-serif'; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
       const w=ctx.measureText(txt).width+14, bx=Math.max(2,Math.min(W*CS-w-2,X-w/2));
       ctx.fillStyle=m.ok?'#fff':'#ff4d3d'; rr(ctx,bx,Y-9,w,16,8); ctx.fill();
@@ -1586,6 +1610,7 @@ function drawPreview(now){
   }
 }
 function drawWater(now){
+  if(S.noWater) return;
   const top=S.waterV*CS, Wd=W*CS;
   const grd=ctx.createLinearGradient(0,top,0,H*CS); grd.addColorStop(0,'rgba(70,196,245,.74)'); grd.addColorStop(1,'rgba(18,84,168,.94)');
   const wave=x=>top+Math.sin(x*0.05+now*0.002)*2.2+Math.sin(x*0.13-now*0.003)*1.2;
@@ -1633,10 +1658,10 @@ function update(dt){
     const p=P[i]; p.life-=dt; if(p.life<=0){ P.splice(i,1); continue; }
     p.vy+=p.g*dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
   }
-  const wy=S.waterV*CS;
+  const wy=(S.noWater?WATER0:S.waterV)*CS;
   for(let i=debris.length-1;i>=0;i--){
     const d=debris[i]; d.vy+=620*dt; d.y+=d.vy*dt;
-    if(d.y+CS>wy+10){ if(Math.random()<.18) splash(d.x+CS/2,wy,3); debris.splice(i,1); }
+    if(d.y+CS>wy+10){ if(!S.noWater&&Math.random()<.18) splash(d.x+CS/2,wy,3); debris.splice(i,1); }
   }
 }
 function draw(now){
