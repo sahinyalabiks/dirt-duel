@@ -49,6 +49,8 @@ body.portrait #rot{display:flex}
 #apbar i{display:block;height:100%;border-radius:4px;background:#ffd84d;box-shadow:0 0 6px #ffd84d;transition:width .15s}
 #hint{position:absolute;left:50%;top:9px;transform:translateX(-50%);pointer-events:none;background:rgba(18,22,44,.62);backdrop-filter:blur(4px);font-size:12px;line-height:1.3;padding:6px 13px;border-radius:15px;font-weight:700;color:#e6ebff;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.2)}
 #hint:empty{display:none}
+#pcard{position:absolute;left:50%;top:9px;transform:translateX(-50%);pointer-events:none;display:none;align-items:center;gap:9px;background:rgba(18,22,44,.8);backdrop-filter:blur(4px);padding:5px 16px 5px 9px;border-radius:18px;color:#e6ebff;font-weight:700;font-size:12px;line-height:1.35;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+#pcard canvas{width:32px;height:37px}#pcard b{font-size:11px;letter-spacing:.5px}
 .mini{display:inline-flex;width:20px;height:20px;border-radius:7px;align-items:center;justify-content:center;font-size:12px}
 #squads{gap:4px}
 #squads .vs{opacity:.6;font-size:10px;margin:0 2px}
@@ -130,7 +132,7 @@ body.portrait #rot{display:flex}
    <canvas id="bg"></canvas>
    <canvas id="cv"></canvas>
    <div id="who" style="display:none"></div>
-   <div id="hint"></div>
+   <div id="hint"></div><div id="pcard"></div>
    <div id="bar"><div id="aprow"><div class="chip" id="apchip"><b>AP</b><span id="apbar"><i></i></span><em id="apn" style="font-style:normal">10/10</em></div></div><div id="brow"><div id="acts"></div><button id="end">End turn ▸</button></div></div>
    <div id="banner"><span></span></div>
    <div id="toast"><span></span></div>
@@ -1175,6 +1177,11 @@ function resolveStand(cx,cy,ok){
   return null;
 }
 cv.addEventListener('pointerdown',e=>{
+  if(S&&S.place&&!S.over&&!$('menu').classList.contains('show')){
+    if(cpuTurn()) return;
+    moveDrag=true; try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    const {fx,fy}=toCell(e); pickPlace(fx,fy); return;
+  }
   if(!S||S.busy||S.over||!humanTurn()||$('menu').classList.contains('show')) return;
   const {fx,fy,cx,cy}=toCell(e), u=S.sel;
   // tap another friendly soldier (not while aiming)
@@ -1239,6 +1246,7 @@ function defaultAim(u){
 }
 cv.addEventListener('pointermove',e=>{
   if(aimDrag&&S&&S.mode==='fire'&&!S.busy){ const {fx,fy}=toCell(e); setAim(fx,fy); return; }
+  if(moveDrag&&S&&S.place){ const {fx,fy}=toCell(e); pickPlace(fx,fy); return; }
   if(moveDrag&&S&&S.mode==='move'&&!S.busy){ const {fx,fy}=toCell(e); pickMove(fx,fy); }
 });
 
@@ -1256,7 +1264,8 @@ function arrowRoute(st,u,d){
 const lockedOut=u=>S.cur&&S.cur.alive&&S.cur!==u;   // a turn's AP belongs to the first soldier who acts
 function selectUnit(u){ if(S.busy||!u||!u.alive) return; if(lockedOut(u)){ toast(`Soldier ${ordOf(S.cur)} (${TYPES[S.cur.type].name}) plays this turn`); return; } S.sel=u; S.mode='move'; S.aim=null; refresh(); }
 $('acts').addEventListener('click',e=>{
-  const b=e.target.closest('button'); if(!b||S.busy||S.over||!humanTurn()) return;
+  const b=e.target.closest('button'); if(b&&S.place){ if(b.dataset.a==='place'&&!cpuTurn()) confirmPlace(); return; }
+  if(!b||S.busy||S.over||!humanTurn()) return;
   const id=b.dataset.a, u=S.sel; if(!u) return;
   if(id==='stepL'||id==='stepR'){
     const o=S.stepArrows&&S.stepArrows.find(a=>a.d===(id==='stepL'?-1:1)); if(!o||!o.ok) return;
@@ -1272,7 +1281,7 @@ $('acts').addEventListener('click',e=>{
   if(id==='fire'){ S.aim=defaultAim(u); u.face=S.aim.x>=u.x+0.5?1:-1; }
   refresh();
 });
-$('end').addEventListener('click',()=>{ if(!S||S.busy||S.over||!humanTurn()) return; endTurn(); });
+$('end').addEventListener('click',()=>{ if(!S||S.place||S.busy||S.over||!humanTurn()) return; endTurn(); });
 $('land').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   landSize=b.dataset.l;
@@ -1314,7 +1323,73 @@ $('pcpu').onclick=()=>start(true);
 $('p2p').onclick=()=>start(false);
 $('again').onclick=()=>{ $('over').classList.remove('show'); start(S.vsCpu); };
 $('tomenu').onclick=()=>{ $('over').classList.remove('show'); newGame(true); $('menu').classList.add('show'); refresh(); };
-function start(vs){ $('menu').classList.remove('show'); newGame(vs); startTurn(); }
+function start(vs){ $('menu').classList.remove('show'); newGame(vs); startPlacement(); }
+/* ============================ PLACEMENT PHASE ============================ */
+/* before the battle the soldiers are placed one by one, squads alternating: tap a green tile on your own half to put the ghost there, then Confirm */
+const placeSide=(team,x)=>team===0?x<W/2:x>=W/2;
+function placeTiles(u){
+  const out=[], yMax=S.noWater?WATER0-1:WATER0-2;
+  for(let pass=0;pass<2&&!out.length;pass++) for(let y=1;y<=yMax;y++) for(let x=0;x<W;x++) if((pass||placeSide(u.team,x))&&standOK(S,x,y,u.id)) out.push({x,y});
+  return out;
+}
+function startPlacement(){
+  S.units.forEach(u=>{ u.hidden=true; u.x=u.vx=-9; u.y=u.vy=-9; });
+  S.place={seq:S.queue.slice(),i:0,sel:null,tiles:[]};
+  S.cur=null; S.sel=null; S.mode='move'; S.busy=false;
+  banner('Place your soldiers','#46c26e');
+  nextPlace();
+}
+function nextPlace(){
+  const pl=S.place;
+  if(pl.i>=pl.seq.length){ finishPlacement(); return; }
+  const u=pl.seq[pl.i]; S.turn=u.team; pl.sel=null; pl.tiles=placeTiles(u);
+  refresh();
+  if(cpuTurn()) setTimeout(aiPlace,900);
+}
+function pickPlace(fx,fy){
+  const pl=S.place; if(!pl||cpuTurn()) return;
+  let best=null, bd=3.6;
+  for(const t of pl.tiles){ const d=Math.hypot(t.x+0.5-fx,t.y-0.4-fy); if(d<bd){ bd=d; best=t; } }
+  if(best){ if(!pl.sel||pl.sel.x!==best.x||pl.sel.y!==best.y){ pl.sel=best; updateHUD(); } }
+  else if(!pl.sel&&!placeToastT){ toast('Place on your own side — tap a green tile'); placeToastT=setTimeout(()=>{ placeToastT=0; },1500); }
+}
+let placeToastT=0;
+function confirmPlace(){
+  const pl=S.place; if(!pl||!pl.sel) return;
+  const u=pl.seq[pl.i], t=pl.sel;
+  u.x=t.x; u.y=t.y; u.vx=t.x; u.vy=t.y-2.5; u.vyv=0; u.hidden=false; u.face=u.team===0?1:-1;
+  pl.i++; nextPlace();
+}
+function aiPlace(){
+  const pl=S.place; if(!pl||!cpuTurn()) return;
+  const u=pl.seq[pl.i], L=labelFree(S.grid), sky=L.lab[0];
+  let c=pl.tiles.filter(t=>L.lab[idx(t.x,t.y)]===sky); if(!c.length) c=pl.tiles;
+  const own=S.units.filter(v=>!v.hidden&&v.team===u.team);
+  let best=null, bs=-1e9;
+  for(let k=0;k<40;k++){   // random pick, favouring open ground and some space between our own soldiers
+    const t=c[(Math.random()*c.length)|0];
+    const sc=Math.min(6,...own.map(v=>Math.abs(v.x-t.x)))+(t.y===SURF[t.x]-1?3:0)+Math.random()*2;
+    if(sc>bs){ bs=sc; best=t; }
+  }
+  pl.sel=best; updateHUD();
+  setTimeout(()=>{ if(S.place===pl&&pl.seq[pl.i]===u) confirmPlace(); },700);
+}
+function finishPlacement(){
+  S.place=null; S.units.forEach(u=>{ u.hidden=false; });
+  S.turn=S.queue[0].team; startTurn();
+}
+function renderPlaceHUD(pl){
+  const u=pl.seq[pl.i], t=TEAMS[u.team], n=pl.seq.filter(v=>v.team===u.team).indexOf(u)+1, cpu=cpuTurn();
+  const msg=cpu?'CPU is placing…':pl.sel?'Tap Confirm to lock it in':`Tap to place your ${TYPES[u.type].name}`;
+  const pc=$('pcard'); pc.style.display='flex';
+  pc.innerHTML=`<canvas width="72" height="84"></canvas><div><b style="color:${t.main}">${t.name.toUpperCase()}${cpu?' · CPU':''} · ${n}/3</b><br>${msg}</div>`;
+  const g=pc.firstElementChild.getContext('2d'); ctx=g; g.save(); g.scale(2,2);
+  drawUnit({type:u.type,team:u.team,id:u.id,face:u.team===0?1:-1,vx:18/CS-.5,vy:37/CS-1,hp:1,maxhp:1,alive:true,hurt:0,moving:false,atk:0,ang:0,icon:true},0);
+  g.restore(); ctx=mainCtx;
+  $('hint').textContent='';
+  $('acts').innerHTML=`<button class="btn ${pl.sel&&!cpu?'go':''}" data-a="place" ${pl.sel&&!cpu?'':'disabled'}>✅ Confirm placement</button>`;
+  $('bar').style.opacity=cpu?.55:1;
+}
 
 /* ============================ HUD ============================ */
 function refresh(){
@@ -1342,6 +1417,9 @@ function refresh(){
   updateHUD();
 }
 function updateHUD(){
+  const pl=S.place;
+  $('end').style.display=pl?'none':''; $('aprow').style.display=pl?'none':''; $('pcard').style.display=pl?'flex':'none';
+  if(pl){ renderPlaceHUD(pl); return; }
   const t=TEAMS[S.turn];
   $('who').innerHTML=`<span class="dot" style="background:${t.main}"></span>${t.name}${cpuTurn()?' (CPU)':''} · Round ${S.round}`;
   $('apbar').firstElementChild.style.width=(100*S.ap/AP_MAX)+'%';
@@ -1545,6 +1623,16 @@ function drawGhost(u,m,now){
   ctx=keepCtx;
   ctx.save(); ctx.globalAlpha=.72; ctx.drawImage(ghostC,(m.x+.5)*CS-35,(m.y+1)*CS-68,70,80); ctx.restore();
 }
+function drawPlacement(now){
+  const pl=S.place; if(!pl) return;
+  ctx.save(); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=2; ctx.setLineDash([6,6]);
+  ctx.beginPath(); ctx.moveTo(W/2*CS,0); ctx.lineTo(W/2*CS,WATER0*CS); ctx.stroke(); ctx.restore();
+  if(cpuTurn()) return;
+  const pulse=.5+.5*Math.sin(now*0.006);
+  ctx.fillStyle='rgba(60,205,105,.55)';
+  for(const t of pl.tiles){ rr(ctx,t.x*CS+1,t.y*CS+2,CS-2,CS-3,4); ctx.fill(); }
+  if(pl.sel){ ctx.strokeStyle=`rgba(255,255,255,${.6+.4*pulse})`; ctx.lineWidth=2; rr(ctx,pl.sel.x*CS+1,pl.sel.y*CS+2,CS-2,CS-3,4); ctx.stroke(); }
+}
 function drawHighlights(now){
   const u=S.sel; if(!u||!u.alive||S.over||cpuTurn()||S.busy&&!S.rocket) { if(!(u&&S.busy)) return; return; }
   if(S.busy) return;
@@ -1731,9 +1819,10 @@ function draw(now){
   ctx.drawImage(tc,0,0,W*CS,H*CS);
   // debris
   for(const d of debris){ ctx.fillStyle=['#bc7e49','#b57741','#af703c'][d.sh%3]; ctx.fillRect(d.x,d.y,CS,CS); ctx.strokeStyle='#6a3d1b'; ctx.lineWidth=1; ctx.strokeRect(d.x+.5,d.y+.5,CS-1,CS-1); }
-  drawHighlights(now);
-  const order=S.units.filter(u=>u.alive).sort((a,b)=>a.vy-b.vy);
+  drawHighlights(now); drawPlacement(now);
+  const order=S.units.filter(u=>u.alive&&!u.hidden).sort((a,b)=>a.vy-b.vy);
   for(const u of order) drawUnit(u,now);
+  if(S.place&&S.place.sel){ const pl=S.place, u=pl.seq[pl.i], m=pl.sel; drawGhost({...u,x:m.x,y:m.y},{x:m.x,y:m.y,ok:true},now); }
   drawRocket();
   drawWater(now);
   drawPreview(now);
@@ -1782,7 +1871,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:') addEventListener(
 newGame(true);                       // demo scene behind the menu
 refresh();
 requestAnimationFrame(tick);
-window.__dd={spawnConflicts,ordOf,labelFree,setLand:s=>{landSize=s;},perform,get S(){return S;},newGame,start,startTurn,endTurn,doMove,doDig,doFire,doTele,doMelee,reachMap,digOptions,shotPath,standOK,aiPick,refresh,settleTerrain,explode,cloneState,setTilesFall:v=>{tilesFall=v;},setMoveArrows:v=>{moveArrows=v;}};
+window.__dd={spawnConflicts,ordOf,labelFree,setLand:s=>{landSize=s;},perform,get S(){return S;},newGame,start,startTurn,endTurn,doMove,doDig,doFire,doTele,doMelee,reachMap,digOptions,shotPath,standOK,aiPick,refresh,settleTerrain,explode,cloneState,setTilesFall:v=>{tilesFall=v;},setMoveArrows:v=>{moveArrows=v;},startPlacement,pickPlace,confirmPlace};
 })();
 </script>
 </body>
